@@ -8,6 +8,9 @@ Výstup do zadané složky:
   otisk.md            souhrn k přečtení
   otisk.json          úplné seznamy (v souhrnu jsou jen začátky)
   vstupni-body.csv    seznam vstupních bodů k odškrtávání; sloupec "stav" vyplňuje ten, kdo kód čte
+  komponenty.md/.csv  z čeho je aplikace složená a v jakých verzích (dělá komponenty.py)
+  moduly.md           části, moduly, závislosti a diagram (dělá architektura.py)
+  technologie.md      padesát technologických otázek k zodpovězení, technologie-stopy.md k nim místa v kódu (dělá otazky.py)
 
 Z repozitáře se nic nespouští. Nálezy jsou vodítka podle vzorů v textu, ne důkazy: než něco z nich
 napíšeš do pasportu, otevři dané místo. Hodnoty hesel se nikam nezapisují.
@@ -25,6 +28,9 @@ from bisect import bisect_left
 from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import architektura  # noqa: E402
+import komponenty  # noqa: E402
+import otazky  # noqa: E402
 import spolecne as sp  # noqa: E402
 
 # ---------------------------------------------------------------- vstupní body
@@ -156,7 +162,7 @@ NAPOJENI = [
     ("web adresa", re.compile(r"\b(?P<c>https?://[A-Za-z0-9][A-Za-z0-9.\-]+(?::\d+)?)")),
     ("databáze v paměti", re.compile(r"<(?P<c>jdbc:embedded-database)\b")),
     ("databáze", re.compile(r"\b(?P<c>jdbc:(?!embedded|script|initialize)[a-z0-9]+(?::[a-z0-9]+)*:[^\s\"'<>;?]{0,80})", re.I)),
-    ("databáze", re.compile(r"\b(?:Data Source|Server)\s*=\s*(?P<c>[^;\"'<>\n={}]{2,60})\s*;", re.I)),
+    ("databáze", re.compile(r"\b(?:Data Source|Server)\s*=\s*(?!ReleaseSQLServer)(?P<c>[^;\"'<>\n={}]{2,60})\s*;", re.I)),
     ("databáze", re.compile(r"\b(?P<c>(?:mysql|pgsql|oci|sqlsrv|dblib|odbc|informix|ibm|firebird):(?:host|server|dbname)=[^;\"'\s]+)", re.I)),
     ("databáze", re.compile(r"\b(?P<c>(?:mysqli?|pg|oci|mssql|sqlsrv|odbc|ibase|ifx)_p?connect)\s*\(")),
     ("databáze (adresa je na aplikačním serveru)", re.compile(r"\b(?P<c>(?:java:(?:comp/env/)?)?jdbc/(?![\w.\-]+\.(?:xsd|dtd)\b)[\w/.\-]+)")),
@@ -201,71 +207,11 @@ OBCHODNI = re.compile(
     r"price|amount|rate\b|discount|invoice|due.?date|interest|balance|commission|premium|contract|status|valid|fee\b|tax|vat\b|"
     r"salary|credit|debit|round|total|quantity|expir|eligib|approv", re.I)
 
-# ---------------------------------------------------------------- verze
-
-
-def verze_z(cesta: str, text: str) -> list[tuple[str, str]]:
-    jmeno, ext, nalez = cesta.rsplit("/", 1)[-1].lower(), sp.pripona(cesta), []
-
-    def pridej(co, vzor, priznaky=re.I, nejvys=1):
-        for shoda in list(re.finditer(vzor, text, priznaky))[:nejvys]:
-            nalez.append((co, " ".join(s for s in shoda.groups() if s).strip()))
-
-    if jmeno == "pom.xml":
-        promenne = dict(re.findall(r"<([\w.\-]+)>\s*([^<>\s]+)\s*</\1>", text))
-        text = re.sub(r"\$\{([\w.\-]+)\}", lambda m: promenne.get(m.group(1), m.group(0)), text)
-        pridej("Java", r"<(?:java\.version|maven\.compiler\.(?:release|source|target)|jdk\.version|source|release)>\s*([\d.]+)")
-        pridej("balení", r"<packaging>\s*(\w+)")
-        pridej("rodič", r"<parent>[\s\S]*?<artifactId>([^<]+)</artifactId>[\s\S]*?<version>([^<]+)")
-        pridej("knihovna", r"<dependency>(?:(?!</dependency>)[\s\S])*?<artifactId>((?:struts|spring|hibernate|ibatis|mybatis|stripes|jsf|myfaces|richfaces|primefaces|log4j|axis|cxf|quartz|"
-               r"drools|ojdbc|jtds|wicket|tapestry|seam|gwt)[\w.\-]*)</artifactId>\s*<version>([^<]+)", nejvys=15)
-    elif ext in (".csproj", ".vbproj"):
-        pridej(".NET", r"<TargetFramework(?:Version|s)?>([^<]+)")
-        pridej("výstup", r"<OutputType>([^<]+)")
-    elif jmeno == "packages.config":
-        pridej("balíček", r'<package\s+id="((?:EntityFramework|NHibernate|Microsoft\.AspNet\.(?:Mvc|WebApi\.Core|SignalR)|log4net|NLog|Newtonsoft\.Json|'
-               r'Dapper|Autofac|Unity|Castle\.Windsor|Quartz|Hangfire|RabbitMQ\.Client|jQuery|bootstrap|angularjs)[^"]*)"\s+version="([^"]+)"', nejvys=15)
-    elif jmeno == "global.json":
-        pridej(".NET SDK", r'"version"\s*:\s*"([^"]+)')
-    elif ext == ".config" and "web." in jmeno:
-        pridej("ASP.NET", r"<compilation\b[^>]*targetFramework=\"([^\"]+)")
-    elif jmeno == "package.json":
-        pridej("Node", r'"engines"\s*:\s*\{[^}]*"node"\s*:\s*"([^"]+)')
-        pridej("balíček", r'"(angular|@angular/core|react|vue|jquery|express|backbone|ember-source|grunt|gulp|webpack)"\s*:\s*"([^"]+)', nejvys=10)
-    elif jmeno == "composer.json":
-        pridej("PHP", r'"php"\s*:\s*"([^"]+)')
-        pridej("balíček", r'"((?:nette|symfony|laravel|zendframework|cakephp|doctrine|dibi|yiisoft)/[^"]+)"\s*:\s*"([^"]+)', nejvys=10)
-    elif jmeno.startswith("build.gradle"):
-        pridej("Java", r"(?:source|target)Compatibility\s*=?\s*['\"]?(?:JavaVersion\.VERSION_)?([\d._]+)")
-    elif jmeno.startswith("dockerfile"):
-        pridej("základ obrazu", r"^FROM\s+(\S+)", re.I | re.M, 3)
-    elif jmeno == "gemfile" or jmeno == "gemfile.lock":
-        pridej("Rails", r"^\s*(?:gem\s+['\"])?rails['\"]?[,\s(]+['\"~>= ]*([\d.]+)", re.I | re.M)
-    elif jmeno == "go.mod":
-        pridej("Go", r"^go\s+([\d.]+)", re.M)
-    elif re.match(r"requirements[^/]*\.txt$", jmeno):
-        pridej("balíček", r"^((?:django|flask|sqlalchemy|celery|zope|plone|pandas|numpy)[\w.\-]*)\s*[=<>~]=\s*([\w.]+)", re.I | re.M, 10)
-    elif ext == ".vbp":
-        pridej("typ", r"^Type=(\S+)", re.M)
-        pridej("knihovna COM", r"^(?:Reference|Object)=.*?#(?:\d+; *)?([^#\r\n]+)\r?$", re.M, 20)
-    elif ext == ".dproj":
-        pridej("Delphi", r"<ProjectVersion>([^<]+)")
-    return nalez
-
-
 # ---------------------------------------------------------------- pomocné
 
 
 def holy_nazev(t: str) -> str:
     return re.sub(r"[\[\]\"`]", "", t).split(".")[-1]
-
-
-def bez_komentaru_cobol(text: str) -> str:
-    """Sloupec 7 s hvězdičkou je komentář a vše za sloupcem 72 překladač ignoruje; čísla řádků zůstávají."""
-    radky = []
-    for r in text.split("\n"):
-        radky.append("" if len(r) > 6 and r[6] in "*/" else r[:72] if re.match(r"^.{6}[ \-dD]", r) else r)
-    return "\n".join(radky)
 
 
 def tabulka(hlavicka: list[str], radky: list[list], nejvys: int, kde: str = "otisk.json") -> list[str]:
@@ -284,20 +230,12 @@ def tabulka(hlavicka: list[str], radky: list[list], nejvys: int, kde: str = "oti
 
 def rozbor(koren: str, jen: str) -> dict:
     je_git = sp.git(koren, "rev-parse", "HEAD") is not None
-    if je_git:
-        vypis = (sp.git(koren, "ls-files", "-z") or b"").decode("utf-8", "replace").split("\0")
-        cesty = [c for c in vypis if c]
-    else:
-        cesty = [os.path.relpath(os.path.join(s, f), koren).replace(os.sep, "/") for s, sl, fs in os.walk(koren)
-                 for f in fs if "/.git/" not in s.replace(os.sep, "/") + "/"]
     jen = jen.strip("/").replace("\\", "/")
-    if jen:
-        cesty = [c for c in cesty if c.startswith(jen + "/")]
-    cesty.sort()
+    cesty = sp.seznam_souboru(koren, jen)
 
     o: dict = {"koren": os.path.abspath(koren), "jen": jen, "souboru": len(cesty)}
     radky_jazyk, souboru_jazyk, kodovani, kategorie = Counter(), Counter(), Counter(), Counter()
-    vstupy, objekty, mapovane, tajne, projekty, verze = [], [], {}, [], [], []
+    vstupy, objekty, mapovane, tajne, projekty = [], [], {}, [], []
     tabulky = defaultdict(lambda: {"cte": 0, "pise": 0, "soubory": set(), "nazev": ""})
     datove_soubory = defaultdict(lambda: {"cte": 0, "pise": 0, "soubory": set()})
     napojeni, dynamicke = defaultdict(lambda: [0, ""]), defaultdict(lambda: [0, ""])
@@ -365,8 +303,6 @@ def rozbor(koren: str, jen: str) -> dict:
         for radek, druh in sp.najdi_tajne(text, ext):
             tajne.append([cesta, radek, druh + (" (v testech)" if test else "")])
 
-        for co, hodnota in verze_z(cesta, text):
-            verze.append([cesta, co, hodnota])
         if re.search(r"(?:^|/)(?:pom\.xml|build\.xml|build\.gradle|package\.json|composer\.json|gemfile|go\.mod|setup\.py|makefile)$|"
                      r"\.(?:sln|csproj|vbproj|vbp|dpr|pbt|pjx)$", cesta, re.I):
             projekty.append(cesta)
@@ -379,7 +315,7 @@ def rozbor(koren: str, jen: str) -> dict:
 
         # vstupní body
         if ext in COBOL:
-            text = bez_komentaru_cobol(text)
+            text = sp.cisty_cobol(text)
             radky = sp.Radky(text)
         zaklad = jmeno.rsplit(".", 1)[0]
         predpona = ""
@@ -619,7 +555,7 @@ def rozbor(koren: str, jen: str) -> dict:
 
     o.update(
         historie=historie, technologie=sp.technologie(cesty), kategorie=dict(kategorie.most_common()), kodovani=dict(kodovani),
-        jazyky=[[j, souboru_jazyk[j], r] for j, r in radky_jazyk.most_common()], projekty=projekty, verze=verze,
+        jazyky=[[j, souboru_jazyk[j], r] for j, r in radky_jazyk.most_common()], projekty=projekty,
         vstupni_body=vstupy, databazove_objekty=objekty, mapovane_tabulky=sorted(mapovane.values()),
         tabulky=sorted(([z["nazev"], z["cte"], z["pise"], sorted(z["soubory"])] for z in tabulky.values()), key=lambda t: -(t[1] + t[2])),
         datove_soubory=sorted([k, z["cte"], z["pise"], sorted(z["soubory"])] for k, z in datove_soubory.items()),
@@ -661,14 +597,15 @@ def souhrn(o: dict) -> str:
     if cizi:
         r.append("Kódování mimo UTF-8: " + ", ".join(f"{k} {v} souborů" for k, v in cizi.items())
                  + ". Při čtení je převeď, jinak se rozbijí české texty a vyhledávání.")
-    r += ["", "## Projekty a verze", ""]
+    r += ["", "## Na čem aplikace stojí", ""]
     if len(o["projekty"]) > 1:
         r += [f"Sestavovacích souborů: {len(o['projekty'])}. " + ", ".join(f"`{p}`" for p in o["projekty"][:12])
               + (" …" if len(o["projekty"]) > 12 else ""), ""]
     if o["samostatne_casti"]:
         r += ["**Vypadá to na víc aplikací v jednom repozitáři:** " + ", ".join(f"`{c}`" for c in o["samostatne_casti"][:15])
               + ". Urči, co je samostatná aplikace, a otisk udělej pro každou zvlášť přes `--jen`.", ""]
-    r += tabulka(["Soubor", "Co", "Hodnota"], o["verze"], 30)
+    r += tabulka(["Komponenta", "Verze", "Podpora", "Druh", "Kde"], o["hlavni_komponenty"], 25, "komponenty.md")
+    r += ["", "Všechny komponenty, verze ve více podobách a to, co v repozitáři chybí, jsou v `komponenty.md`."]
     pocty = Counter(v[0] for v in o["vstupni_body"])
     r += ["", f"## Vstupní body ({len(o['vstupni_body'])})", "",
           ", ".join(f"{t}: {p}" for t, p in pocty.most_common()) + "." if pocty else "", ""]
@@ -713,6 +650,8 @@ def main() -> int:
     p.add_argument("klon", help="složka s kódem")
     p.add_argument("--jen", default="", help="rozebrat jen podsložku")
     p.add_argument("--vystup", required=True, help="kam zapsat výsledek (mimo rozebíraný repozitář)")
+    p.add_argument("--podpora", action="store_true", help="u komponent zjistit konec podpory na endoflife.date")
+    p.add_argument("--zdroj-podpory", default=komponenty.ZDROJ_PODPORY, help="jiná adresa, např. firemní kopie")
     a = p.parse_args()
     if not os.path.isdir(a.klon):
         print(f"Složka {a.klon} neexistuje.", file=sys.stderr)
@@ -722,6 +661,8 @@ def main() -> int:
         return 2
     o = rozbor(a.klon, a.jen)
     os.makedirs(a.vystup, exist_ok=True)
+    zaznamy, upozorneni = komponenty.zpracuj(a.klon, a.jen, a.vystup, a.podpora, a.zdroj_podpory)
+    o["hlavni_komponenty"] = komponenty.hlavni(zaznamy)
     with open(os.path.join(a.vystup, "otisk.json"), "w", encoding="utf-8") as f:
         json.dump(o, f, ensure_ascii=False, indent=1)
     with open(os.path.join(a.vystup, "otisk.md"), "w", encoding="utf-8") as f:
@@ -738,8 +679,13 @@ def main() -> int:
         for i, (typ, nazev, soubor, radek, poznamka) in enumerate(o["vstupni_body"], 1):
             minule = stare.get((typ, nazev, soubor), {})
             w.writerow([f"V-{i:03d}", typ, nazev, soubor, radek, poznamka or minule.get("poznamka", ""), minule.get("stav") or "nečteno"])
-    print(f"Hotovo. Souborů: {o['souboru']}, vstupních bodů: {len(o['vstupni_body'])}, tabulek v dotazech: {len(o['tabulky'])}, "
-          f"podezření na hesla nebo klíče: {len(o['tajne'])}. Přečti {os.path.join(a.vystup, 'otisk.md')}.")
+    m = architektura.zpracuj(a.klon, a.jen, a.vystup, vstupni_body=o["vstupni_body"])
+    t = otazky.zpracuj(a.klon, a.jen, a.vystup)
+    print(f"Hotovo. Souborů: {o['souboru']}, vstupních bodů: {len(o['vstupni_body'])}, tabulek v dotazech: {len(o['tabulky'])}, komponent: {len(zaznamy)}, "
+          f"modulů: {len(m['moduly'])}, podezření na hesla nebo klíče: {len(o['tajne'])}.")
+    print(f"Ve složce {a.vystup} přečti nejdřív otisk.md, pak komponenty.md a moduly.md. Technologických otázek se stopou v kódu: {t['se_stopou']} z {t['otazek']} (technologie-stopy.md).")
+    if upozorneni:
+        print(upozorneni)
     return 0
 
 

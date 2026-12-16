@@ -12,7 +12,7 @@ JPetStore je malý internetový obchod se zvířaty: katalog, košík, účet z�
 |---|---|
 | **Návrh** | Povýšit: stojí na verzi Springu, které skončila podpora, jinak je v pořádku |
 | **Kdo ji používá** | nepřihlášený návštěvník a přihlášený zákazník; správce v aplikaci není |
-| **Technologie** | Java 8, Spring MVC 5.3.39 ([podpora skončila 31. 8. 2024](https://endoflife.date/spring-framework)), MyBatis 3.5.19, JSP |
+| **Technologie** | Java (překládá se pro 8, běží i na 25), Tomcat 9, Spring MVC 5.3.39 ([podpora skončila 31. 8. 2024](https://endoflife.date/spring-framework)), MyBatis 3.5.19, JSP |
 | **Data** | databáze HSQLDB v paměti, 13 tabulek |
 | **Napojená na** | nic |
 | **Poslední věcná změna** | 15. 8. 2026 úpravy práce s datem; 9. 8. 2026 přechod ze Stripes na Spring MVC. Novější změny se týkají jen sestavení a dokumentace |
@@ -44,7 +44,21 @@ flowchart LR
 
 Klasické tři vrstvy bez překvapení. Veškeré SQL leží v sedmi souborech XML, databáze nemá procedury ani triggery. Rozdělaná objednávka žije v relaci na serveru: vznikne otevřením formuláře a do databáze se dostane až potvrzením.
 
+Moduly, průchod objednávkou a věci, které brání změnám, jsou v [architektuře](architektura.md).
+
 Pět kategorií zboží je zapsaných napevno v horní nabídce ([`IncludeTop.jsp:74-84`](https://github.com/mybatis/jpetstore-6/blob/54e74db4b1a1e1bd277242f585cd4e4808147ea0/src/main/webapp/WEB-INF/jsp/common/IncludeTop.jsp#L74-L84)), na úvodní stránce ([`Main.jsp:33-41`](https://github.com/mybatis/jpetstore-6/blob/54e74db4b1a1e1bd277242f585cd4e4808147ea0/src/main/webapp/WEB-INF/jsp/catalog/Main.jsp#L33-L41)), v seznamu oblíbených ([`AccountController.java:54-55`](https://github.com/mybatis/jpetstore-6/blob/54e74db4b1a1e1bd277242f585cd4e4808147ea0/src/main/java/org/mybatis/jpetstore/web/controllers/AccountController.java#L54-L55)) i v databázi. Přidat šestou znamená změnu na všech čtyřech místech.
+
+## Na čem stojí
+
+| Komponenta | Verze | Podpora | Poznámka | Důkaz |
+|---|---|---|---|---|
+| Java | 8 | [podle dodavatele](https://endoflife.date/oracle-jdk) | cíl překladu; kontejner běží na Javě 25, testy na 21, 25 a 26 | [`pom.xml:62`](https://github.com/mybatis/jpetstore-6/blob/54e74db4b1a1e1bd277242f585cd4e4808147ea0/pom.xml#L62), [`Dockerfile:17`](https://github.com/mybatis/jpetstore-6/blob/54e74db4b1a1e1bd277242f585cd4e4808147ea0/Dockerfile#L17), [`ci.yaml:19`](https://github.com/mybatis/jpetstore-6/blob/54e74db4b1a1e1bd277242f585cd4e4808147ea0/.github/workflows/ci.yaml#L19) |
+| Tomcat | 9.0.120 | [do 31. 3. 2027](https://endoflife.date/tomcat) | výchozí z osmi připravených serverů | [`pom.xml:331-337`](https://github.com/mybatis/jpetstore-6/blob/54e74db4b1a1e1bd277242f585cd4e4808147ea0/pom.xml#L331-L337) |
+| Spring Framework | 5.3.39 | [skončila 31. 8. 2024](https://endoflife.date/spring-framework), placená do 30. 6. 2029 | poslední volně vydaná verze řady | [`pom.xml:76`](https://github.com/mybatis/jpetstore-6/blob/54e74db4b1a1e1bd277242f585cd4e4808147ea0/pom.xml#L76) |
+| MyBatis | 3.5.19 | neověřeno | s mybatis-spring 2.1.2 | [`pom.xml:106-114`](https://github.com/mybatis/jpetstore-6/blob/54e74db4b1a1e1bd277242f585cd4e4808147ea0/pom.xml#L106-L114) |
+| HSQLDB | 2.7.4 | neověřeno | databáze v paměti | [`pom.xml:73`](https://github.com/mybatis/jpetstore-6/blob/54e74db4b1a1e1bd277242f585cd4e4808147ea0/pom.xml#L73) |
+
+Odpovědi na ostatní technologické otázky jsou v [samostatném přehledu](technologie.md).
 
 ## Data
 

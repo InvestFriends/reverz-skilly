@@ -1,4 +1,4 @@
-"""Společný základ pro inventura.py, otisk.py a over_dukazy.py.
+"""Společný základ všech skriptů.
 
 Jen standardní knihovna. Nic tu nespouští kód z rozebíraného repozitáře: soubory se
 čtou jako text a git se volá s vypnutými háčky.
@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 import sys
+import unicodedata
 
 # ---------------------------------------------------------------- výstup na konzoli
 
@@ -60,6 +61,21 @@ def adresa_repozitare(repo: str) -> tuple[str, str]:
     url = re.sub(r"\.git/?$", "", url).rstrip("/")
     shoda = re.search(r"https?://[^/]+/(?:.*/)?([^/]+/[^/]+)$", url)
     return (url, shoda.group(1)) if shoda else (url, "")
+
+
+def seznam_souboru(koren: str, jen: str = "") -> list[str]:
+    """Cesty souborů v repozitáři (u složky bez gitu všechny soubory), volitelně jen z podsložky."""
+    if git(koren, "rev-parse", "HEAD") is not None:
+        cesty = [c for c in (git(koren, "ls-files", "-z") or b"").decode("utf-8", "replace").split("\0") if c]
+    else:
+        cesty = [os.path.relpath(os.path.join(a, f), koren).replace(os.sep, "/") for a, _, fs in os.walk(koren)
+                 for f in fs if "/.git/" not in a.replace(os.sep, "/") + "/"]
+    jen = jen.strip("/").replace("\\", "/")
+    return sorted(c for c in cesty if not jen or c.startswith(jen + "/"))
+
+
+def bez_diakritiky(text: str) -> str:
+    return "".join(z for z in unicodedata.normalize("NFD", text) if not unicodedata.combining(z))
 
 
 # ---------------------------------------------------------------- jazyky podle přípon
@@ -313,6 +329,14 @@ ZASTUPNE = re.compile(
     r"[()]|:$",
     re.I,
 )
+
+
+def cisty_cobol(text: str) -> str:
+    """Bez komentářů (sloupec 7), pořadových čísel (sloupce 1-6) a poznámek za sloupcem 72. Řádky i sloupce zůstanou na místě."""
+    radky = []
+    for r in text.split("\n"):
+        radky.append("" if len(r) > 6 and r[6] in "*/" else "      " + r[6:72] if re.match(r"^(?:\d{6}| {6}|[\w$#@+\-* ]{6})[ \-dD]", r) else r)
+    return "\n".join(radky)
 
 
 def najdi_tajne(text: str, ext: str) -> list[tuple[int, str]]:

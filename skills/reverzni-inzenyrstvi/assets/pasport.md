@@ -11,7 +11,7 @@ Repozitář [{FIRMA/APLIKACE}]({adresa}) · verze `{větev}` @ `{prvních 10 zna
 |---|---|
 | **Návrh** | {Vypnout / Nechat být / Povýšit / Přepsat / Nahradit hotovým / Sloučit}: {jednou větou proč} |
 | **Kdo ji používá** | {role podle kódu; skutečné používání ověřit u vlastníka} |
-| **Technologie** | {jazyk, rámec, verze; stav podpory se zdrojem} |
+| **Technologie** | {jazyk, rámec, server, databáze s verzemi; co už nemá podporu a podle jakého zdroje} |
 | **Data** | {databáze, hlavní entity, zhruba kolik tabulek} |
 | **Napojená na** | {protistrany jmény} |
 | **Poslední věcná změna** | {datum a čeho se týkala} |
@@ -29,13 +29,21 @@ Repozitář [{FIRMA/APLIKACE}]({adresa}) · verze `{větev}` @ `{prvních 10 zna
 
 ## Jak je postavená
 
-<!-- Nejvýš deset uzlů. Pod diagram pár vět: vrstvy, jak spolu mluví, co je na stavbě neobvyklé. -->
+<!-- Nejvýš deset uzlů. Pod diagram pár vět: části a kde běží, vrstvy, jak spolu mluví, co je na stavbě neobvyklé, co jde oddělit. Když existuje architektura.md, nech tu jen obrázek, závěr a odkaz. -->
 
 ```mermaid
 flowchart LR
   uzivatel([Uživatel]) --> web[Webová aplikace]
   web --> db[(Databáze)]
 ```
+
+## Na čem stojí
+
+<!-- Jen to, co rozhoduje: prostředí, server, databáze, rámce a věci bez podpory. Úplný seznam je v komponenty.csv, ostatní technologické odpovědi v technologie.md. -->
+
+| Komponenta | Verze | Podpora | Poznámka | Důkaz |
+|---|---|---|---|---|
+| | | {do kdy, podle čeho} | {cíl překladu / ověřeno na serveru / stejná věc ve víc verzích} | |
 
 ## Data
 

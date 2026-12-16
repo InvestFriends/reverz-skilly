@@ -52,6 +52,15 @@ gh api 'repos/FIRMA/APLIKACE/deployments?per_page=20' --jq '.[] | [.created_at,.
 gh api 'repos/FIRMA/APLIKACE/branches?per_page=100' --jq '.[].name'
 ```
 
+**Seznam závislostí od GitHubu.** Když je v repozitáři zapnutý graf závislostí, umí GitHub vydat seznam balíčků ve formátu SPDX a upozornění na známé chyby. Hodí se na srovnání s `komponenty.md`: najde i nepřímé závislosti, ale nevidí knihovny uložené jako soubory, servery, databáze ani mainframe.
+
+```bash
+gh api repos/FIRMA/APLIKACE/dependency-graph/sbom > reverz/APLIKACE/sbom.json
+gh api 'repos/FIRMA/APLIKACE/dependabot/alerts?state=open&per_page=100' --jq '.[] | [.security_advisory.severity,.dependency.package.name,.security_advisory.summary] | @tsv'
+```
+
+U soukromých repozitářů bývá graf závislostí vypnutý ([dokumentace](https://docs.github.com/en/rest/dependency-graph/sboms)) a upozornění Dependabotu vidí jen ten, kdo na ně má právo. Odmítnutí proto neznamená, že je všechno v pořádku. Zapínat je v cizích repozitářích nepatří k rozboru, je to na vlastníkovi.
+
 Nasazení, vydání a větve typu `prod` nebo `release/*` napoví, co běží v provozu. `CODEOWNERS` a popis repozitáře napoví, komu patří.
 
 ## Hledání napříč repozitáři

@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Kontrola důkazů: opravdu odkazy v pasportu vedou tam, kam tvrdí?
+"""Kontrola důkazů: opravdu odkazy v pasportu a dalších výstupech vedou tam, kam tvrdí?
 
-  python3 -I over_dukazy.py reverz/app/pasport.md reverz/app/pravidla.md --repo KLON
+  python3 -I over_dukazy.py reverz/app/pasport.md reverz/app/architektura.md reverz/app/technologie.md --repo KLON
   python3 -I over_dukazy.py reverz/app/pasport.md --repo KLON --vstupy reverz/app/vstupni-body.csv \\
       --otisk reverz/app/otisk.json --ukaz 10
 
 Hlídá, že:
   - každý odkaz na kód vede na existující soubor a řádek v uvedené verzi,
   - každé pravidlo (P-01, P-02 …) má aspoň jeden odkaz a štítek ověřeno / odvozeno / neznámé,
+  - každá technologická otázka (T-01, T-02 …) má platnou jistotu a zodpovězená má i důkaz: odkaz na kód,
+    nebo u věcí z provozu "výpis: odkud a kdy", případně "sdělil: kdo a kdy",
   - se do textu nedostalo heslo ani klíč.
 S --vstupy spočítá, kolik vstupních bodů je přečtených. S --otisk vypíše soubory plné podmínek, které
 text nikde necituje: tam nejspíš zůstala nepřečtená pravidla. S --ukaz N vypíše N náhodných tvrzení vedle
@@ -35,6 +37,7 @@ ODKAZ_WEB = re.compile(r"https?://[^/\s)]+/(?P<repo>[^/\s)]+/[^/\s)]+)/blob/(?P<
 ODKAZ_TEXT = re.compile(r"`(?P<cesta>[^`\s:]*[^`:]*?\.[A-Za-z0-9]{1,10}):(?P<od>\d+)(?:\s*[-–]\s*(?P<do>\d+))?`")
 PRAVIDLO = re.compile(r"\bP-\d{2,}\b")
 STITEK = re.compile(r"\b(ověřeno|odvozeno|neznámé)\b", re.I)
+MIMO_KOD = re.compile(r"\b(?:výpis|sděl\w+|viz)\b\s*:?\s*\S", re.I)  # důkaz z provozu nebo odkaz na jiný výstup rozboru
 
 
 class Klon:
@@ -105,7 +108,7 @@ def main() -> int:
     p.add_argument("--nahoda", type=int, default=None, help="pevný výběr vzorku (pro opakování)")
     a = p.parse_args()
     klon = Klon(a.repo)
-    chyby, vsechna, stitky, videna, cizich = [], [], Counter(), {}, 0
+    chyby, vsechna, stitky, videna, cizich, otazky = [], [], Counter(), {}, 0, Counter()
 
     for soubor in a.soubory:
         with open(soubor, encoding="utf-8-sig") as f:
@@ -145,6 +148,21 @@ def main() -> int:
                 else:
                     titulek = blok[5] + "\n  " if blok and not nadpis else ""
                     vsechna.append((jmeno, cislo, titulek + radek.strip(), unquote(o["cesta"]), int(o["od"] or 0), kod))
+            if re.match(r"\|\s*\**T-\d{2,}\b", radek):
+                bunky = [b.strip() for b in re.split(r"(?<!\\)\|", radek.strip())[1:-1]]
+                cislo_otazky = re.match(r"\**(T-\d+)", bunky[0]).group(1)
+                if len(bunky) < 5:
+                    chyby.append(f"{jmeno}:{cislo}: otázka {cislo_otazky} nemá pět sloupců (svislítko v textu piš jako \\|)")
+                    continue
+                odpoved, jistota, dukaz = bunky[2], bunky[3].strip("*[] ").lower(), bunky[4]
+                otazky[jistota if odpoved or jistota == "neznámé" else "bez odpovědi"] += 1
+                if jistota not in ("ověřeno", "odvozeno", "neznámé", "netýká se"):
+                    chyby.append(f"{jmeno}:{cislo}: otázka {cislo_otazky} má jistotu „{bunky[3]}“, povolené je ověřeno / odvozeno / neznámé / netýká se")
+                elif jistota != "neznámé" and not odpoved:
+                    chyby.append(f"{jmeno}:{cislo}: otázka {cislo_otazky} je {jistota}, ale odpověď je prázdná")
+                elif jistota in ("ověřeno", "odvozeno") and not nalezene and not MIMO_KOD.search(dukaz):
+                    chyby.append(f"{jmeno}:{cislo}: odpověď {cislo_otazky} nemá důkaz (odkaz na kód, „výpis: …“ nebo „sdělil: …“)")
+                continue
             stitek = STITEK.search(radek)
             definice = pravidlo.group(0) if nadpis and pravidlo else v_tabulce.group(1) if v_tabulce else None
             if definice:
@@ -173,6 +191,9 @@ def main() -> int:
     print(f"Odkazů na kód: {len(vsechna)} v pořádku. Pravidel: {len(videna)}"
           + (f" ({', '.join(f'{k} {v}' for k, v in stitky.most_common())})" if stitky else "") + "."
           + (f" Odkazů do jiných repozitářů, které tu ověřit nejde: {cizich}." if cizich else ""))
+    if otazky:
+        hotovo = sum(otazky[j] for j in ("ověřeno", "odvozeno", "netýká se"))
+        print(f"Technologické otázky: zodpovězeno {hotovo} z {sum(otazky.values())} ({', '.join(f'{k} {v}' for k, v in otazky.most_common())}).")
     if a.vstupy:
         with open(a.vstupy, encoding="utf-8-sig", newline="") as f:
             body = list(csv.DictReader(f, delimiter=";"))
@@ -196,7 +217,7 @@ def main() -> int:
             print("Všechny soubory s větším počtem podmínek text cituje.")
     if a.ukaz and vsechna:
         s_radky = [v for v in vsechna if v[5]]
-        print(f"\nNamátková kontrola: dokládá kód opravdu to, co tvrzení říká?")
+        print("\nNamátková kontrola: dokládá kód opravdu to, co tvrzení říká?")
         for jmeno, cislo, tvrzeni, cesta, od, kod in random.Random(a.nahoda).sample(s_radky, min(a.ukaz, len(s_radky))):
             citelne = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", tvrzeni)
             print(f"\n— {jmeno}:{cislo}\n  {citelne[:400]}\n  {cesta}:")

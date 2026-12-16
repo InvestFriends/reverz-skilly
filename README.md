@@ -2,7 +2,11 @@
 
 Skill pro AI agenta, který rozebere staré firemní aplikace přímo ze zdrojového kódu na GitHubu: co dělají, podle jakých pravidel, s čím jsou propojené a co s nimi dál. Funguje v Claude, Claude Code, GitHub Copilotu a dalších agentech, kteří umějí skilly. Výstupy píše česky.
 
-**[Podívej se na ukázku výsledku](ukazky/jpetstore/pasport.md):** rozbor veřejné aplikace JPetStore. Obsahuje 17 pravidel, každé s odkazem na konkrétní řádky kódu, a mezi nimi čtyři místa, kde se aplikace chová jinak, než by člověk čekal.
+**Podívej se na ukázku výsledku** na veřejné aplikaci JPetStore:
+
+- [pasport](ukazky/jpetstore/pasport.md): co aplikace dělá a podle jakých pravidel. Pravidel je 17, každé s odkazem na konkrétní řádky kódu, a mezi nimi čtyři místa, kde se aplikace chová jinak, než by člověk čekal.
+- [architektura](ukazky/jpetstore/architektura.md): části, moduly, průchod objednávkou a co brání změnám
+- [technologické otázky](ukazky/jpetstore/technologie.md): 50 otázek, 47 zodpovězených, u tří je napsáno, proč odpověď není
 
 ## Co umí
 
@@ -10,6 +14,9 @@ Skill pro AI agenta, který rozebere staré firemní aplikace přímo ze zdrojov
 |---|---|
 | „Udělej inventuru všech repozitářů v organizaci FIRMA.“ | tabulku všech repozitářů s technologií a datem poslední skutečné změny, seznam pravděpodobných kopií |
 | „Zreverzuj aplikaci FIRMA/evidence-smluv.“ | pasport aplikace: stručné shrnutí pro vedení, funkce, data, napojení, pravidla, rizika, otázky na lidi |
+| „Jak je evidence smluv postavená a co v ní na čem závisí?“ | architekturu: nasaditelné části, moduly s diagramem, kruhové závislosti, u COBOLu kdo který program volá |
+| „Na jakých verzích evidence smluv stojí?“ | soupis komponent s verzemi, místem v kódu a koncem podpory; zvlášť verze, které se musí zjistit na serveru |
+| „Srovnej technologie všech našich starých aplikací.“ | tabulku odpovědí na 50 stejných otázek a dotazník rozdělený podle toho, koho se ptát |
 | „Jak se ve FIRMA/provize počítá provize obchodníka?“ | odpověď s odkazy do kódu |
 | „Budeme evidenci smluv přepisovat, připrav podklady.“ | zadání pro přepis s testovacími případy |
 | „Co se stane, když evidenci smluv vypneme?“ | kdo na ní stojí, co se z kódu poznat nedá a jak ji bezpečně odpojit |
@@ -45,10 +52,16 @@ Zabal složku `skills/reverzni-inzenyrstvi` do ZIPu a nahraj ji podle [návodu n
 
 ## Jak to pracuje
 
-1. **Otisk.** Skript během pár vteřin projde kód a vypíše technologie, vstupní body, tabulky, napojení, místa plná podmínek a co v repozitáři chybí.
+1. **Otisk.** Skript během vteřin projde kód a vypíše vstupní body, tabulky, napojení, místa plná podmínek a co v repozitáři chybí. Zároveň udělá soupis komponent s verzemi, mapu modulů a ke každé technologické otázce najde místa v kódu.
 2. **Čtení.** Agent prochází vstupní body jeden po druhém od vstupu až k datům a odškrtává si je. Na konci je vidět, kolik jich opravdu přečetl.
-3. **Pravidla.** Každé má odkaz na řádky v kódu, příklad a štítek *ověřeno*, *odvozeno* nebo *neznámé*.
+3. **Pravidla a odpovědi.** Každé pravidlo i technologická odpověď má důkaz a štítek *ověřeno*, *odvozeno* nebo *neznámé*. Co z kódu poznat nejde, zůstane jako otázka s tím, koho se zeptat.
 4. **Kontrola.** Druhý skript ověří, že odkazy někam vedou, že do textu neproteklo heslo a které soubory plné podmínek rozbor necituje.
+
+## Odkud se berou verze
+
+Maven, Gradle, Ivy, Ant, NuGet, npm, Bower, Composer, pip, Bundler, Go, Docker, knihovny jar a dll uložené v repozitáři, skripty jako jQuery, popisy aplikačních serverů, nastavení Eclipse a NetBeans, výpisy databází, projekty VB6, PowerBuilderu a Delphi a u mainframu jména knihoven v JCL.
+
+Konec podpory se zjišťuje na [endoflife.date](https://endoflife.date) a jen když se skript pustí s `--podpora`. Odejdou tam pouze názvy veřejných produktů, třeba `spring-framework`. Kdo to nechce ani tak, vynechá přepínač nebo nastaví vlastní kopii přes `--zdroj-podpory`.
 
 ## Bezpečnost
 
@@ -59,6 +72,8 @@ Agent podle skillu z repozitářů jen čte, rozebíranou aplikaci nespouští, 
 ## Omezení
 
 - Z kódu nejde poznat, jestli aplikaci někdo používá ani jak je důležitá. Na to jsou přístupové logy a lidé.
+- Verze v repozitáři není verze na serveru. Projekt může být psaný pro Javu 8 a běžet na jedenáctce; skript takové případy označí a řekne, jak verzi zjistit.
+- Vrstvy a moduly v mapě jsou odhad podle složek a jmen. Volání přes reflexi, databázi nebo nastavení v ní být nemusí.
 - Otisk hledá podle vzorů v textu. Co aplikace skládá až za běhu, najde jen částečně a upozorní na to.
 - Binární soubory (Crystal Reports, Oracle Forms, PowerBuilder, Access) je potřeba nejdřív vyexportovat.
 - Celý postup prošel na [JPetStore](https://github.com/mybatis/jpetstore-6) (Java). Skripty jsou vyzkoušené i na [eShopModernizing](https://github.com/dotnet-architecture/eShopModernizing) (.NET) a [CardDemo](https://github.com/aws-samples/aws-mainframe-modernization-carddemo) (COBOL). Ostatní technologie mají příručku, ale na velké skutečné aplikaci se zatím nezkoušely.
@@ -75,10 +90,19 @@ Skill končí u podkladů. Na ně se dá navázat hotovými nástroji:
 ```
 skills/reverzni-inzenyrstvi/
 ├── SKILL.md            postup, podle kterého agent pracuje
-├── references/         příručky: Java, .NET, databáze, mainframe, ostatní, GitHub, obchodní pravidla
-├── assets/             šablony: pasport, přehled aplikací, zadání pro přepis, dopad vypnutí, stav práce
-└── scripts/            inventura.py, otisk.py, over_dukazy.py
-ukazky/jpetstore/       ukázkový pasport
+├── references/         příručky: architektura, technologické otázky, obchodní pravidla, Java, .NET, databáze, mainframe, ostatní, GitHub
+├── assets/             šablony: pasport, architektura, technologie, přehled aplikací, zadání pro přepis, dopad vypnutí, stav práce
+└── scripts/            skripty v tabulce níže
+ukazky/jpetstore/       ukázkový pasport, architektura a odpovědi na technologické otázky
 ```
 
-Skripty jdou použít i samostatně, každý vypíše nápovědu s `--help`.
+Skripty jdou použít i samostatně, každý vypíše nápovědu s `--help`:
+
+| Skript | K čemu je |
+|---|---|
+| `inventura.py` | přehled všech repozitářů v organizaci |
+| `otisk.py` | všechny podklady k jedné aplikaci najednou; volá i tři následující |
+| `komponenty.py` | soupis komponent a verzí, s `--souhrn` napříč aplikacemi |
+| `architektura.py` | nasaditelné části, moduly a závislosti |
+| `otazky.py` | stopy k technologickým otázkám, stav odpovědí, se `--souhrn` srovnání aplikací a dotazník |
+| `over_dukazy.py` | kontrola, že odkazy v hotových dokumentech vedou tam, kam mají |

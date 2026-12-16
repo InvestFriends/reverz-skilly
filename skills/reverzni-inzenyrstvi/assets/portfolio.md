@@ -26,6 +26,16 @@ Návrhy vycházejí z kódu. Jestli se aplikace používá a jak je důležitá,
 |---|---|---|---|---|---|---|---|---|
 | | | | | | | | | [vizitka]({odkaz}) |
 
+## Technologie a verze
+
+<!-- Z komponenty-prehled.md: jen to, na čem stojí víc aplikací nebo co už nemá podporu. Cíl překladu bez podpory je podezření, ne zjištění. Úplné srovnání je v komponenty-prehled.csv a technologie-prehled.csv. -->
+
+| Technologie | Verze | Podpora | Aplikací | Které | Co s tím |
+|---|---|---|---|---|---|
+| | | | | | |
+
+Nezodpovězených technologických otázek: {N}, nejvíc čeká na {správce databáze}. Dotazníky podle lidí: `dotaznik.csv`.
+
 ## Jak spolu aplikace souvisejí
 
 ```mermaid
