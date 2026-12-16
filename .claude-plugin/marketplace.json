@@ -1,0 +1,12 @@
+{
+  "name": "reverz-skilly",
+  "owner": { "name": "InvestFriends" },
+  "description": "Skilly pro rozbor starých firemních aplikací",
+  "plugins": [
+    {
+      "name": "reverzni-inzenyrstvi",
+      "source": "./",
+      "description": "Reverzní inženýrství starých firemních aplikací na GitHubu: inventura repozitářů, rozbor aplikace s důkazy v kódu, podklady pro přepis nebo vypnutí. Výstupy česky."
+    }
+  ]
+}

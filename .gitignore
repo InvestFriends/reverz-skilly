@@ -1,0 +1,7 @@
+# Repozitář je veřejný: klony firemních aplikací a výstupy z nich sem nepatří
+/klony/
+/reverz/
+
+__pycache__/
+*.pyc
+.DS_Store
