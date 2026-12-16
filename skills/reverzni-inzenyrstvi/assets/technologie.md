@@ -1,10 +1,10 @@
-# Technologie: {{APLIKACE}}
+# Technologický profil: {{APLIKACE}}
 
-| | |
+| Identifikace dokumentu | |
 |---|---|
-| Rozebraná verze | {{VERZE}} |
-| Stav k | {{DATUM}} |
+| **Analyzovaná verze** | {{VERZE}} |
+| **Stav k** | {{DATUM}} |
 
-Jistota je **ověřeno**, **odvozeno**, **neznámé** nebo **netýká se**. U prvních dvou patří do posledního sloupce odkaz na místo, u neznámých zůstává, koho se ptát.
+Jistota je **ověřeno**, **odvozeno**, **neznámé** nebo **netýká se**. U prvních dvou patří do posledního sloupce doklad, u neznámých zůstává, kdo může odpovědět.
 
 {{OTAZKY}}

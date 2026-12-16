@@ -135,7 +135,7 @@ def radky_archu(otazky: list[dict]) -> str:
     for o in otazky:
         if o["oddil"] != oddil:
             oddil = o["oddil"]
-            radky += ["", f"## {oddil}", "", "| ID | Otázka | Odpověď | Jistota | Důkaz, nebo koho se ptát |", "|---|---|---|---|---|"]
+            radky += ["", f"## {oddil}", "", "| ID | Otázka | Odpověď | Jistota | Doklad, nebo kdo může odpovědět |", "|---|---|---|---|---|"]
         radky.append(f"| {o['id']}{' ★' if o['hlavni'] else ''} | {o['otazka']} |  | neznámé | {o['koho']} |")
     return "\n".join(radky).strip()
 

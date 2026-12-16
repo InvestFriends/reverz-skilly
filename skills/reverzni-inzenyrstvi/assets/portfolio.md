@@ -1,42 +1,49 @@
 <!-- Poznámky v těchto značkách jsou návod, do hotového přehledu nepatří. -->
-# Staré aplikace: přehled a návrhy
+# Portfolio stávajících aplikací: stav a doporučení
 
-Stav k {datum} · {N} repozitářů, z toho {M} aplikací · podklad: `inventura.csv`
+<!-- Shrnutí čte vedení, nejvýš 150 slov, bez technických výrazů. -->
 
-## Stručně
+| Manažerské shrnutí | |
+|---|---|
+| **Rozsah** | {M} aplikací v {N} repozitářích, stav k {datum} |
+| **Celkový stav** | |
+| **Hlavní rizika** | {nejvýš tři} |
+| **Doporučený postup** | |
+| **Potřebná rozhodnutí** | {co a kdo} |
+| **Omezení** | Využívání a důležitost aplikací nelze zjistit z kódu, doplňují je vlastníci. |
 
-<!-- Pro vedení, 5 vět: kolik aplikací, v jakém jsou stavu, kde je největší riziko, co se dá rovnou zavřít, co vyžaduje rozhodnutí. -->
+## 1. Souhrn doporučení
 
-| Návrh | Aplikací | Které |
+| Doporučení | Aplikací | Které |
 |---|---|---|
-| Vypnout | | |
-| Nechat být | | |
-| Povýšit | | |
-| Přepsat | | |
-| Nahradit hotovým | | |
+| Vyřadit | | |
+| Zachovat | | |
+| Aktualizovat | | |
+| Přepracovat | | |
+| Nahradit standardním řešením | | |
 | Sloučit | | |
 
-Návrhy vycházejí z kódu. Jestli se aplikace používá a jak je důležitá, z kódu poznat nejde; u každého návrhu je uvedeno, co ověřit předtím, než se rozhodne.
+Podmínky, které je nutné ověřit před rozhodnutím, jsou uvedeny u jednotlivých aplikací.
 
-## Přehled aplikací
+## 2. Přehled aplikací
 
 <!-- Řadit podle důležitosti, kterou řekl uživatel. Když ji nikdo neřekl, podle rizika. -->
 
-| Aplikace | K čemu je | Technologie | Poslední věcná změna | Vlastník | Důležitost | Návrh | Co ověřit | Rozbor |
+| Aplikace | Účel | Technologie | Poslední věcná změna | Vlastník | Důležitost | Doporučení | Podmínka k ověření | Karta |
 |---|---|---|---|---|---|---|---|---|
-| | | | | | | | | [vizitka]({odkaz}) |
+| | | | | | | | | [karta]({odkaz}) |
 
-## Technologie a verze
+## 3. Technologie a verze
 
 <!-- Z komponenty-prehled.md: jen to, na čem stojí víc aplikací nebo co už nemá podporu. Cíl překladu bez podpory je podezření, ne zjištění. Úplné srovnání je v komponenty-prehled.csv a technologie-prehled.csv. -->
 
-| Technologie | Verze | Podpora | Aplikací | Které | Co s tím |
+| Technologie | Verze | Podpora | Aplikací | Které | Navržené opatření |
 |---|---|---|---|---|---|
 | | | | | | |
 
-Nezodpovězených technologických otázek: {N}, nejvíc čeká na {správce databáze}. Dotazníky podle lidí: `dotaznik.csv`.
+Nezodpovězených technologických otázek: {N}, nejvíce přísluší roli {správce databáze}. Dotazník podle odpovědných osob: `dotaznik.csv`.
 
-## Jak spolu aplikace souvisejí
+## 4. Vazby mezi aplikacemi
 
 ```mermaid
 flowchart LR
@@ -46,26 +53,26 @@ flowchart LR
 
 <!-- Společné databáze, volané služby, předávané soubory. Pod diagram: které aplikace se nedají řešit samostatně. -->
 
-## Největší rizika
+## 5. Hlavní rizika
 
-| Riziko | Týká se | Důkaz | Co s tím a do kdy |
+| Riziko | Dotčené aplikace | Doklad | Navržené opatření a termín |
 |---|---|---|---|
 | | | | |
 
-## Kopie a odnože
+## 6. Duplicitní a odvozené aplikace
 
-| Skupina | Repozitáře | Čím se liší | Návrh |
+| Skupina | Repozitáře | Rozdíly | Doporučení |
 |---|---|---|---|
 | | | | |
 
-## Navržené pořadí
+## 7. Harmonogram
 
 1. {co hned: hesla v repozitářích, aplikace bez zdroje, skutečně nepoužívané}
-2. {co potřebuje pasport}
-3. {co počká}
+2. {co vyžaduje úplnou kartu}
+3. {co lze odložit}
 
-## Co nevíme
+## 8. Otevřené otázky
 
-| Otázka | Koho se ptát | Co na tom závisí |
+| Otázka | Kdo může odpovědět | Význam pro rozhodnutí |
 |---|---|---|
 | | | |

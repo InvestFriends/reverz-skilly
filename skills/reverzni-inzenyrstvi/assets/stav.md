@@ -1,12 +1,12 @@
 # Stav reverzního inženýrství
 
-Poslední úprava: {datum} · domluvená podoba pasportu: {odkaz na pilotní aplikaci}
+Poslední úprava: {datum} · odsouhlasená podoba karty: {odkaz na pilotní aplikaci}
 
 ## Aplikace
 
 | Aplikace | Repozitář | Rozebraná verze | Hloubka | Vstupní body | Stav | Čeká na |
 |---|---|---|---|---|---|---|
-| | | `{sha}` | {vizitka / pasport / zadání} | {X z Y} | {čeká / rozděláno / ověřeno / předáno} | |
+| | | `{sha}` | {zkrácená karta / úplná karta / zadání} | {X z Y} | {čeká / rozděláno / ověřeno / předáno} | |
 
 ## Kde jsem skončil
 

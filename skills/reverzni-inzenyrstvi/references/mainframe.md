@@ -47,7 +47,7 @@ Soubory spoj takhle: logické jméno v `SELECT … ASSIGN TO DDNAME`, `DD` v JCL
 - **Řídicí karty a parametry** (`SYSIN DD *`, `PARM=`): data uzávěrky, limity, kódy poboček.
 - **Podmínky kroků** (`COND=`, `IF … THEN`): co se přeskočí, když předchozí krok skončí s chybou. `COND=(4,LT)` znamená krok **přeskočit**, když je 4 menší než návratový kód.
 - **Obnovení po pádu**: odkud se dávka pouští znovu a co se stane s už zpracovanými záznamy.
-- **`EVALUATE TRUE`** a dlouhé řetězy `IF`: rozhodovací tabulka přepsaná do kódu. V pasportu z ní udělej zpátky tabulku.
+- **`EVALUATE TRUE`** a dlouhé řetězy `IF`: rozhodovací tabulka přepsaná do kódu. V kartě aplikace z ní udělej zpátky tabulku.
 - **Assembler a uživatelské výstupy** (user exits): krátké, ale bývá v nich zaokrouhlení, data nebo práva.
 
 ## Pasti

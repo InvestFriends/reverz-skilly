@@ -2,7 +2,7 @@
 
 U staré aplikace se architektura nečte z dokumentace, ta bývá ztracená nebo popisuje původní záměr. Odvozuje se z toho, co je v kódu a v nastavení. Cílem není hezký obrázek, ale odpověď na tři otázky: z čeho se aplikace skládá, co na čem závisí a co se dá měnit samostatně.
 
-Výstup patří do `reverz/APLIKACE/architektura.md` podle šablony `<skill>/assets/architektura.md`. U malé aplikace stačí oddíl Jak je postavená v pasportu a samostatný soubor nedělej.
+Výstup patří do `reverz/APLIKACE/architektura.md` podle šablony `<skill>/assets/architektura.md`. U malé aplikace stačí oddíl Architektura v kartě aplikace a samostatný soubor nedělej.
 
 ## Postup
 

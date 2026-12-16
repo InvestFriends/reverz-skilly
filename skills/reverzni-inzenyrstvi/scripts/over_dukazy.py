@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Kontrola důkazů: opravdu odkazy v pasportu a dalších výstupech vedou tam, kam tvrdí?
+"""Kontrola důkazů: opravdu odkazy v kartě aplikace a dalších výstupech vedou tam, kam tvrdí?
 
-  python3 -I over_dukazy.py reverz/app/pasport.md reverz/app/architektura.md reverz/app/technologie.md --repo KLON
-  python3 -I over_dukazy.py reverz/app/pasport.md --repo KLON --vstupy reverz/app/vstupni-body.csv \\
+  python3 -I over_dukazy.py reverz/app/karta-aplikace.md reverz/app/architektura.md reverz/app/technologie.md --repo KLON
+  python3 -I over_dukazy.py reverz/app/karta-aplikace.md --repo KLON --vstupy reverz/app/vstupni-body.csv \\
       --otisk reverz/app/otisk.json --ukaz 10
 
 Hlídá, že:

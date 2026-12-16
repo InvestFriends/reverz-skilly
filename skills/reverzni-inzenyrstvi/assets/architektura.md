@@ -1,13 +1,14 @@
 <!-- Poznámky v těchto značkách jsou návod, do hotového dokumentu nepatří. Pohledy, které nemají smysl, vynech. -->
 # Architektura: {Název aplikace}
 
-Repozitář [{FIRMA/APLIKACE}]({adresa}) · verze `{větev}` @ `{prvních 10 znaků sha}` · {datum} · doplňuje [pasport](pasport.md)
+| Shrnutí | |
+|---|---|
+| **Stavba** | {části, vrstvy a těžiště logiky} |
+| **Hlavní omezení** | {co brání změnám nebo provozu ve více instancích} |
+| **Doporučený první krok** | |
+| **Repozitář a verze** | [{FIRMA/APLIKACE}]({adresa}), commit `{prvních 10 znaků sha}`, {datum}; doplňuje [kartu aplikace](karta-aplikace.md) |
 
-## Stručně
-
-<!-- 3 až 5 vět: z jakých částí se skládá, na čem stojí, kde je těžiště logiky, co je na stavbě neobvyklé a co brání změnám. -->
-
-## Okolí
+## 1. Okolí systému
 
 ```mermaid
 flowchart LR
@@ -15,15 +16,15 @@ flowchart LR
   app --> jina[Jiný systém]
 ```
 
-<!-- Kdo ji používá a s čím mluví. Podrobnosti o napojeních jsou v pasportu, tady jen obrázek a věta, co z něj plyne. -->
+<!-- Uživatelé a napojené systémy. Podrobnosti jsou v kartě aplikace, zde jen obrázek a závěr. -->
 
-## Části a nasazení
+## 2. Komponenty a nasazení
 
-| Část | Co dělá | Technologie a verze | Kde běží | Jistota | Důkaz |
+| Komponenta | Účel | Technologie a verze | Umístění | Jistota | Doklad |
 |---|---|---|---|---|---|
 | | | | {server, nebo neznámé} | {ověřeno / odvozeno / neznámé} | |
 
-## Moduly
+## 3. Moduly
 
 ```mermaid
 flowchart TD
@@ -31,13 +32,13 @@ flowchart TD
   sluzby --> data[data]
 ```
 
-| Modul | Za co odpovídá | Na čem závisí | Jde oddělit? | Důkaz |
+| Modul | Odpovědnost | Závislosti | Oddělitelnost | Doklad |
 |---|---|---|---|---|
 | | | | {ano / ne a proč} | |
 
 <!-- Pod tabulku: kruhové závislosti a nejslabší vazba, místa, kde se obchází vrstvy, společné tabulky. -->
 
-## Jak proběhne {nejdůležitější operace}
+## 4. Průběh operace: {nejdůležitější operace}
 
 ```mermaid
 sequenceDiagram
@@ -50,9 +51,9 @@ sequenceDiagram
 
 <!-- Kde začíná a končí transakce, co se stane při chybě uprostřed. -->
 
-## Průřezové věci
+## 5. Průřezové oblasti
 
-| Oblast | Jak to je | Co se změní na nové platformě | Jistota | Důkaz |
+| Oblast | Současný stav | Dopad přechodu na novou platformu | Jistota | Doklad |
 |---|---|---|---|---|
 | Přihlášení a oprávnění | | | | |
 | Stav a relace | | | | |
@@ -63,16 +64,16 @@ sequenceDiagram
 | Nastavení a prostředí | | | | |
 | Kódování, čas a čísla | | | | |
 
-## Rozhodnutí, která jsou v kódu vidět
+## 6. Architektonická rozhodnutí
 
 <!-- Co je rozhodnuto a jak se to projevuje. Důvod jen, když je doložený (commit, dokument), jinak „důvod neznámý“. -->
 
-| Rozhodnutí | Kde je vidět | Důvod | Důsledek |
+| Rozhodnutí | Doklad | Důvod | Důsledek |
 |---|---|---|---|
 | | | | |
 
-## Co brání změnám
+## 7. Překážky změn
 
-| Překážka | Co způsobuje | Důkaz | Nejlevnější první krok |
+| Překážka | Dopad | Doklad | Doporučený první krok |
 |---|---|---|---|
 | | | | |

@@ -68,4 +68,4 @@ Obsah: [PHP](#php) · [Delphi](#delphi) · [PowerBuilder](#powerbuilder) · [Fox
 1. Najdi ho: jiný repozitář, starší větev, záloha, počítač bývalého vývojáře, dodavatel.
 2. Vlastní kód firmy jde po souhlasu uživatele dekompilovat: .NET přes ILSpy, Javu přes CFR nebo Vineflower. Názvy proměnných a komentáře budou pryč.
 3. U produktů dodavatelů to nedělej, může to zakazovat licence. Popiš, co do součásti vchází a co z ní vychází.
-4. Uveď to v pasportu na první straně. Aplikace bez zdroje se nedá opravit, a to mění doporučení.
+4. Uveď to v kartě aplikace v manažerském shrnutí. Aplikace bez zdroje se nedá opravit, a to mění doporučení.

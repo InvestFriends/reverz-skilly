@@ -13,7 +13,7 @@ Výstup do zadané složky:
   technologie.md      14 hlavních technologických otázek (všechny přidá otazky.py --vsechny), technologie-stopy.md k nim místa v kódu (dělá otazky.py)
 
 Z repozitáře se nic nespouští. Nálezy jsou vodítka podle vzorů v textu, ne důkazy: než něco z nich
-napíšeš do pasportu, otevři dané místo. Hodnoty hesel se nikam nezapisují.
+napíšeš do karty aplikace, otevři dané místo. Hodnoty hesel se nikam nezapisují.
 """
 from __future__ import annotations
 

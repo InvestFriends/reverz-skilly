@@ -4,17 +4,17 @@ Skill pro AI agenta, který rozebere staré firemní aplikace přímo ze zdrojov
 
 **Podívej se na ukázku výsledku** na veřejné aplikaci JPetStore:
 
-- [pasport](ukazky/jpetstore/pasport.md): co aplikace dělá a podle jakých pravidel. Pravidel je 17, každé s odkazem na konkrétní řádky kódu, a mezi nimi čtyři místa, kde se aplikace chová jinak, než by člověk čekal.
+- [karta aplikace](ukazky/jpetstore/karta-aplikace.md): manažerské shrnutí, funkce, rizika a 17 obchodních pravidel, každé s odkazem na konkrétní řádky kódu
 - [architektura](ukazky/jpetstore/architektura.md) a [technologické otázky](ukazky/jpetstore/technologie.md): plná verze, jaká se dělá před přepisem
 
 ## Co umí
 
-Standardně udělá **pasport, soupis verzí a odpovědi na 14 hlavních technologických otázek**. Zbytek jen na požádání.
+Standardně udělá **kartu aplikace s manažerským shrnutím, soupis verzí a odpovědi na 14 hlavních technologických otázek**. Zbytek jen na požádání.
 
 | Řekni agentovi | Dostaneš |
 |---|---|
 | „Udělej inventuru všech repozitářů v organizaci FIRMA.“ | tabulku všech repozitářů s technologií a datem poslední skutečné změny, seznam pravděpodobných kopií |
-| „Zreverzuj aplikaci FIRMA/evidence-smluv.“ | pasport aplikace: stručné shrnutí pro vedení, funkce, data, napojení, pravidla, rizika, otázky na lidi |
+| „Zreverzuj aplikaci FIRMA/evidence-smluv.“ | kartu aplikace: manažerské shrnutí, funkce, data, napojení, pravidla, rizika, otázky na lidi |
 | „Jak je evidence smluv postavená a co v ní na čem závisí?“ | architekturu: nasaditelné části, moduly s diagramem, kruhové závislosti, u COBOLu kdo který program volá |
 | „Na jakých verzích evidence smluv stojí?“ | soupis komponent s verzemi, místem v kódu a koncem podpory; zvlášť verze, které se musí zjistit na serveru |
 | „Srovnej technologie všech našich starých aplikací.“ | tabulku odpovědí na stejné otázky a dotazník podle toho, koho se ptát |
@@ -90,9 +90,9 @@ Skill končí u podkladů. Na ně se dá navázat hotovými nástroji:
 skills/reverzni-inzenyrstvi/
 ├── SKILL.md            postup, podle kterého agent pracuje
 ├── references/         příručky: architektura, technologické otázky, obchodní pravidla, Java, .NET, databáze, mainframe, ostatní, GitHub
-├── assets/             šablony: pasport, architektura, technologie, přehled aplikací, zadání pro přepis, dopad vypnutí, stav práce
+├── assets/             šablony: karta aplikace, architektura, technologie, přehled aplikací, zadání pro přepis, dopad vypnutí, stav práce
 └── scripts/            skripty v tabulce níže
-ukazky/jpetstore/       ukázkový pasport, architektura a odpovědi na technologické otázky
+ukazky/jpetstore/       ukázková karta aplikace, architektura a odpovědi na technologické otázky
 ```
 
 Skripty jdou použít i samostatně, každý vypíše nápovědu s `--help`:

@@ -1,38 +1,42 @@
 <!-- Poznámky v těchto značkách jsou návod, do hotového dokumentu nepatří. -->
-# {Název aplikace}: co se stane, když ji vypneme
+# Dopadová analýza ukončení provozu: {Název aplikace}
 
-Rozbor z {datum} · prohledáno {N} repozitářů včetně {A} archivovaných, větve: {které}
+<!-- Nikdy nepiš „aplikaci nikdo nepoužívá“, jen „v prohledaném kódu nebyla nalezena závislost“. -->
 
-## Stručně
+| Manažerské shrnutí | |
+|---|---|
+| **Závěr** | {Ukončení je možné / možné za podmínek / nelze doporučit.} |
+| **Prokazatelně dotčení** | |
+| **Neověřené závislosti** | |
+| **Podmínky ukončení** | |
+| **Rozsah analýzy** | {N} repozitářů včetně {A} archivovaných, větve {které}, stav k {datum} |
 
-<!-- 3 věty: kdo je prokazatelně zasažený, co je nejisté, jestli se dá vypnout a za jakých podmínek. Nikdy nepiš „nikdo ji nepoužívá“, jen „v kódu jsme nenašli“. -->
+## 1. Zjištěné závislosti
 
-## Kdo na ní stojí
-
-| Kdo | Co z ní potřebuje | Důkaz | Jistota | Co musí být hotové před vypnutím |
+| Závislý subjekt | Využívaná služba | Doklad | Jistota | Podmínka před ukončením |
 |---|---|---|---|---|
 | | | | {ověřeno / odvozeno} | |
 
-## Co z kódu poznat nejde
+## 2. Závislosti, které nelze ověřit z kódu
 
-| Možný uživatel | Kde to ověřit | Kdo to umí |
+| Možný uživatel | Způsob ověření | Odpovědná role |
 |---|---|---|
-| lidé | přístupové logy za posledních 13 měsíců, aby se zachytila i roční uzávěrka | správce serveru |
+| koncoví uživatelé | přístupové logy za posledních 13 měsíců, aby se zachytila i roční uzávěrka | správce serveru |
 | makra a sestavy napojené na databázi | přehled spojení do databáze podle účtu a programu | správce databáze |
 | jiné systémy a partneři | pravidla firewallu, logy webového serveru | síťový tým |
 | plánované úlohy | výpis z plánovače | provoz |
 
-## Co s daty
+## 3. Nakládání s daty
 
 <!-- Co se musí uchovat, jak dlouho a podle čeho. Kdo se na ně bude po vypnutí ptát a jak se k nim dostane. -->
 
-## Postup
+## 4. Postup ukončení
 
 1. Ověřit tabulku výše a doplnit, co se zjistí.
-2. Oznámit termín lidem a vlastníkům napojených systémů.
-3. Zkušební odpojení na {dohodnutou dobu}: aplikaci znepřístupnit, ale nemazat. Sledovat, kdo se ozve. Vybrat období, kdy se používá, ne prázdniny.
+2. Oznámit termín uživatelům a vlastníkům napojených systémů.
+3. Zkušební odpojení na {dohodnutou dobu}: aplikaci znepřístupnit, ale nemazat. Evidovat hlášené dopady. Vybrat období, kdy se používá, ne prázdniny.
 4. Záloha databáze, konfigurace a instalace. Vyzkoušet, že se dá obnovit.
 5. Vypnutí, zrušení přístupů, účtů, certifikátů a naplánovaných úloh.
 6. Repozitář archivovat, nemazat.
 
-Návrat zpátky: {jak rychle a kdo}.
+Obnovení provozu: {v jaké lhůtě a kdo odpovídá}.
