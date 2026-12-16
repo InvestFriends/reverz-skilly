@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Technologické otázky: stejná sada pro každou aplikaci, ke každé otázce stopy z kódu a přehled napříč aplikacemi.
 
-  python3 -I otazky.py KLON --vystup reverz/APLIKACE     # stopy k otázkám a prázdný arch odpovědí (hotový nepřepíše)
+  python3 -I otazky.py KLON --vystup reverz/APLIKACE     # 14 hlavních otázek: stopy a arch odpovědí (hotové nepřepíše)
+  python3 -I otazky.py KLON --vystup reverz/APLIKACE --vsechny     # přidá zbylé otázky, před přepisem nebo vypnutím
   python3 -I otazky.py --stav reverz/APLIKACE            # co je zodpovězené a co chybí
   python3 -I otazky.py --souhrn reverz                   # srovnání aplikací a dotazník pro správce a vlastníky
 
@@ -129,16 +130,20 @@ def je_zodpovezena(o: dict | None) -> bool:
     return bool(o and o["odpoved"] and o["jistota"] in ("ověřeno", "odvozeno", "netýká se"))
 
 
-def novy_arch(otazky: list[dict], nazev: str, verze: str) -> str:
-    with open(SABLONA, encoding="utf-8") as f:
-        text = f.read()
+def radky_archu(otazky: list[dict]) -> str:
     radky, oddil = [], None
     for o in otazky:
         if o["oddil"] != oddil:
             oddil = o["oddil"]
             radky += ["", f"## {oddil}", "", "| ID | Otázka | Odpověď | Jistota | Důkaz, nebo koho se ptát |", "|---|---|---|---|---|"]
         radky.append(f"| {o['id']}{' ★' if o['hlavni'] else ''} | {o['otazka']} |  | neznámé | {o['koho']} |")
-    return text.replace("{{APLIKACE}}", nazev).replace("{{VERZE}}", verze).replace("{{DATUM}}", cesky(date.today())).replace("{{OTAZKY}}", "\n".join(radky).strip())
+    return "\n".join(radky).strip()
+
+
+def novy_arch(otazky: list[dict], nazev: str, verze: str) -> str:
+    with open(SABLONA, encoding="utf-8") as f:
+        text = f.read()
+    return text.replace("{{APLIKACE}}", nazev).replace("{{VERZE}}", verze).replace("{{DATUM}}", cesky(date.today())).replace("{{OTAZKY}}", radky_archu(otazky))
 
 
 def cesky(d: date) -> str:
@@ -269,9 +274,11 @@ def z_textu(koren: str, jen: str) -> dict[str, list[str]]:
     return r
 
 
-def zpracuj(koren: str, jen: str, vystup: str) -> dict:
+def zpracuj(koren: str, jen: str, vystup: str, vsechny: bool = False) -> dict:
     """Společný vstup pro příkazovou řádku i pro otisk.py. Hotové odpovědi nikdy nepřepíše."""
-    otazky = katalog()
+    arch = os.path.join(vystup, "technologie.md")
+    v_archu = odpovedi(arch) if os.path.exists(arch) else {}
+    otazky = [o for o in katalog() if vsechny or o["hlavni"] or o["id"] in v_archu]
     podklady, text = z_podkladu(vystup), z_textu(koren, jen)
     adresa, nazev = sp.adresa_repozitare(koren)
     nazev = (nazev or os.path.basename(os.path.abspath(koren))) + (f" / {jen.strip('/')}" if jen else "")
@@ -290,7 +297,10 @@ def zpracuj(koren: str, jen: str, vystup: str) -> dict:
     os.makedirs(vystup, exist_ok=True)
     with open(os.path.join(vystup, "technologie-stopy.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(r) + "\n")
-    arch, novy = os.path.join(vystup, "technologie.md"), False
+    novy, chybi = False, [o for o in otazky if o["id"] not in v_archu]
+    if os.path.exists(arch) and vsechny and chybi:
+        with open(arch, "a", encoding="utf-8") as f:
+            f.write("\n" + radky_archu(chybi) + "\n")
     if not os.path.exists(arch):
         sha = sp.git_text(koren, "rev-parse", "HEAD").strip()
         verze = f"[`{sha[:12]}`]({adresa}/commit/{sha})" if sha and adresa else f"`{sha[:12]}`" if sha else "bez gitu"
@@ -308,7 +318,8 @@ def stav(slozka: str) -> int:
     if not os.path.exists(arch):
         print(f"Soubor {arch} neexistuje. Připraví ho: otazky.py KLON --vystup {slozka}", file=sys.stderr)
         return 2
-    otazky, o = katalog(), odpovedi(arch)
+    o = odpovedi(arch)
+    otazky = [q for q in katalog() if q["id"] in o]
     pocty = Counter(o[q["id"]]["jistota"] if q["id"] in o and (o[q["id"]]["odpoved"] or o[q["id"]]["jistota"] == "neznámé") else "bez odpovědi" for q in otazky)
     hotovo = sum(1 for q in otazky if je_zodpovezena(o.get(q["id"])))
     print(f"Zodpovězeno {hotovo} z {len(otazky)}: " + ", ".join(f"{j} {p}" for j, p in pocty.most_common()) + ".")
@@ -333,16 +344,19 @@ def zapis_csv(cesta: str, radky: list[list]) -> None:
 
 
 def souhrn(slozka: str) -> int:
-    otazky, aplikace = katalog(), {}
+    aplikace = {}
     for a in sorted(os.listdir(slozka)):
         if os.path.isfile(os.path.join(slozka, a, "technologie.md")):
             aplikace[a] = odpovedi(os.path.join(slozka, a, "technologie.md"))
     if not aplikace:
         print(f"Ve složce {slozka} není žádný technologie.md.", file=sys.stderr)
         return 2
+    otazky = [q for q in katalog() if any(q["id"] in o for o in aplikace.values())]
     poradi = [q for q in otazky if q["hlavni"]] + [q for q in otazky if not q["hlavni"]]
 
     def bunka(o):
+        if o is None:  # u téhle aplikace se otázka nekladla
+            return ""
         if not o or not o["odpoved"]:
             return "?"
         return bez_odkazu(o["odpoved"]) + ("" if o["jistota"] == "ověřeno" else f" [{o['jistota']}]")
@@ -357,7 +371,7 @@ def souhrn(slozka: str) -> int:
     for q in sorted(otazky, key=lambda q: q["koho"]):
         for a, o in aplikace.items():
             odpoved = vyplnene.get((a, q["id"]), "")
-            if not je_zodpovezena(o.get(q["id"])):
+            if q["id"] in o and not je_zodpovezena(o[q["id"]]):
                 radky.append([q["koho"], a, q["id"], q["otazka"], odpoved])
                 if odpoved:
                     prenest.append(f"{a} {q['id']}")
@@ -367,7 +381,7 @@ def souhrn(slozka: str) -> int:
          "| Aplikace | Zodpovězeno | Z toho ověřeno | Hlavní (★) bez odpovědi |", "|---|---|---|---|"]
     for a, o in aplikace.items():
         hotovo = [q for q in otazky if je_zodpovezena(o.get(q["id"]))]
-        r.append(f"| {a} | {len(hotovo)} z {len(otazky)} | {sum(1 for q in hotovo if o[q['id']]['jistota'] == 'ověřeno')} | {', '.join(q['id'] for q in otazky if q['hlavni'] and q not in hotovo) or 'žádná'} |")
+        r.append(f"| {a} | {len(hotovo)} z {len(o)} | {sum(1 for q in hotovo if o[q['id']]['jistota'] == 'ověřeno')} | {', '.join(q['id'] for q in otazky if q['hlavni'] and q not in hotovo) or 'žádná'} |")
     r += ["", "## Koho se na co zeptat", "", "| Koho | Otázek | Aplikací | Které otázky |", "|---|---|---|---|"]
     for koho in sorted({x[0] for x in radky}):
         jeho = [x for x in radky if x[0] == koho]
@@ -388,6 +402,7 @@ def main() -> int:
     p.add_argument("klon", nargs="?", help="složka s kódem")
     p.add_argument("--jen", default="", help="jen podsložka")
     p.add_argument("--vystup", help="složka aplikace v reverz/ (mimo rozebíraný repozitář)")
+    p.add_argument("--vsechny", action="store_true", help="všechny otázky z katalogu, nejen hlavní (★)")
     p.add_argument("--stav", metavar="SLOZKA", help="co je v technologie.md zodpovězené")
     p.add_argument("--souhrn", metavar="SLOZKA", help="srovnat všechny aplikace ve složce a připravit dotazník")
     a = p.parse_args()
@@ -403,9 +418,9 @@ def main() -> int:
     if os.path.abspath(a.vystup).startswith(os.path.abspath(a.klon) + os.sep):
         print("Výstup nepatří do rozebíraného repozitáře, zvol složku mimo něj.", file=sys.stderr)
         return 2
-    v = zpracuj(a.klon, a.jen, a.vystup)
+    v = zpracuj(a.klon, a.jen, a.vystup, a.vsechny)
     print(f"Hotovo. Otázek: {v['otazek']}, se stopou v kódu: {v['se_stopou']}. Stopy jsou v {os.path.join(a.vystup, 'technologie-stopy.md')}, "
-          + ("prázdný arch odpovědí v technologie.md." if v["novy"] else "odpovědi v technologie.md zůstaly, jak byly."))
+          + ("prázdný arch odpovědí v technologie.md." if v["novy"] else "hotové odpovědi v technologie.md zůstaly."))
     return 0
 
 

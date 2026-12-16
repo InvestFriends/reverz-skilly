@@ -5,10 +5,11 @@ Skill pro AI agenta, který rozebere staré firemní aplikace přímo ze zdrojov
 **Podívej se na ukázku výsledku** na veřejné aplikaci JPetStore:
 
 - [pasport](ukazky/jpetstore/pasport.md): co aplikace dělá a podle jakých pravidel. Pravidel je 17, každé s odkazem na konkrétní řádky kódu, a mezi nimi čtyři místa, kde se aplikace chová jinak, než by člověk čekal.
-- [architektura](ukazky/jpetstore/architektura.md): části, moduly, průchod objednávkou a co brání změnám
-- [technologické otázky](ukazky/jpetstore/technologie.md): 50 otázek, 47 zodpovězených, u tří je napsáno, proč odpověď není
+- [architektura](ukazky/jpetstore/architektura.md) a [technologické otázky](ukazky/jpetstore/technologie.md): plná verze, jaká se dělá před přepisem
 
 ## Co umí
+
+Standardně udělá **pasport, soupis verzí a odpovědi na 14 hlavních technologických otázek**. Zbytek jen na požádání.
 
 | Řekni agentovi | Dostaneš |
 |---|---|
@@ -16,9 +17,9 @@ Skill pro AI agenta, který rozebere staré firemní aplikace přímo ze zdrojov
 | „Zreverzuj aplikaci FIRMA/evidence-smluv.“ | pasport aplikace: stručné shrnutí pro vedení, funkce, data, napojení, pravidla, rizika, otázky na lidi |
 | „Jak je evidence smluv postavená a co v ní na čem závisí?“ | architekturu: nasaditelné části, moduly s diagramem, kruhové závislosti, u COBOLu kdo který program volá |
 | „Na jakých verzích evidence smluv stojí?“ | soupis komponent s verzemi, místem v kódu a koncem podpory; zvlášť verze, které se musí zjistit na serveru |
-| „Srovnej technologie všech našich starých aplikací.“ | tabulku odpovědí na 50 stejných otázek a dotazník rozdělený podle toho, koho se ptát |
+| „Srovnej technologie všech našich starých aplikací.“ | tabulku odpovědí na stejné otázky a dotazník podle toho, koho se ptát |
 | „Jak se ve FIRMA/provize počítá provize obchodníka?“ | odpověď s odkazy do kódu |
-| „Budeme evidenci smluv přepisovat, připrav podklady.“ | zadání pro přepis s testovacími případy |
+| „Budeme evidenci smluv přepisovat, připrav podklady.“ | zadání pro přepis s testovacími případy, architekturu a všech 50 technologických otázek |
 | „Co se stane, když evidenci smluv vypneme?“ | kdo na ní stojí, co se z kódu poznat nedá a jak ji bezpečně odpojit |
 
 U větší hromady aplikací začni jednou pilotní. Odsouhlas si na ní podobu výstupu a teprve pak pokračuj dál.
@@ -52,16 +53,14 @@ Zabal složku `skills/reverzni-inzenyrstvi` do ZIPu a nahraj ji podle [návodu n
 
 ## Jak to pracuje
 
-1. **Otisk.** Skript během vteřin projde kód a vypíše vstupní body, tabulky, napojení, místa plná podmínek a co v repozitáři chybí. Zároveň udělá soupis komponent s verzemi, mapu modulů a ke každé technologické otázce najde místa v kódu.
+1. **Otisk.** Skript během vteřin projde kód a vypíše vstupní body, tabulky, napojení, místa plná podmínek a co v repozitáři chybí. Zároveň udělá soupis komponent s verzemi a mapu modulů.
 2. **Čtení.** Agent prochází vstupní body jeden po druhém od vstupu až k datům a odškrtává si je. Na konci je vidět, kolik jich opravdu přečetl.
 3. **Pravidla a odpovědi.** Každé pravidlo i technologická odpověď má důkaz a štítek *ověřeno*, *odvozeno* nebo *neznámé*. Co z kódu poznat nejde, zůstane jako otázka s tím, koho se zeptat.
 4. **Kontrola.** Druhý skript ověří, že odkazy někam vedou, že do textu neproteklo heslo a které soubory plné podmínek rozbor necituje.
 
-## Odkud se berou verze
+## Konec podpory
 
-Maven, Gradle, Ivy, Ant, NuGet, npm, Bower, Composer, pip, Bundler, Go, Docker, knihovny jar a dll uložené v repozitáři, skripty jako jQuery, popisy aplikačních serverů, nastavení Eclipse a NetBeans, výpisy databází, projekty VB6, PowerBuilderu a Delphi a u mainframu jména knihoven v JCL.
-
-Konec podpory se zjišťuje na [endoflife.date](https://endoflife.date) a jen když se skript pustí s `--podpora`. Odejdou tam pouze názvy veřejných produktů, třeba `spring-framework`. Kdo to nechce ani tak, vynechá přepínač nebo nastaví vlastní kopii přes `--zdroj-podpory`.
+Verze se čtou z kódu a nastavení. Konec podpory se zjišťuje na [endoflife.date](https://endoflife.date), kam odejdou jen názvy veřejných produktů, třeba `spring-framework`. Kdo to nechce, vynechá přepínač `--podpora` nebo nastaví vlastní kopii přes `--zdroj-podpory`.
 
 ## Bezpečnost
 

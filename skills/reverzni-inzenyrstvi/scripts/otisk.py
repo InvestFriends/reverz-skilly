@@ -10,7 +10,7 @@ Výstup do zadané složky:
   vstupni-body.csv    seznam vstupních bodů k odškrtávání; sloupec "stav" vyplňuje ten, kdo kód čte
   komponenty.md/.csv  z čeho je aplikace složená a v jakých verzích (dělá komponenty.py)
   moduly.md           části, moduly, závislosti a diagram (dělá architektura.py)
-  technologie.md      padesát technologických otázek k zodpovězení, technologie-stopy.md k nim místa v kódu (dělá otazky.py)
+  technologie.md      14 hlavních technologických otázek (všechny přidá otazky.py --vsechny), technologie-stopy.md k nim místa v kódu (dělá otazky.py)
 
 Z repozitáře se nic nespouští. Nálezy jsou vodítka podle vzorů v textu, ne důkazy: než něco z nich
 napíšeš do pasportu, otevři dané místo. Hodnoty hesel se nikam nezapisují.

@@ -1,18 +1,12 @@
 # Technologické otázky
 
-Padesát otázek, stejných pro každou aplikaci. Díky tomu jdou aplikace porovnat a na první pohled je vidět, co o které nevíme. Odpovědi patří do `reverz/APLIKACE/technologie.md`.
+Standardně se odpovídá jen na **14 hlavních (★)**. Všech 50 (`otazky.py … --vsechny`) má smysl, když se aplikace bude přepisovat, povyšovat nebo vypínat. Stejné znění u každé aplikace dovoluje srovnání.
 
-## Jak na ně odpovídat
+- Odpovídej konkrétně jednou nebo dvěma větami: „Tomcat 8.5.34, jedna instance na serveru app07“.
+- Jistota je **ověřeno**, **odvozeno**, **neznámé**, nebo **netýká se**. U prvních dvou patří do posledního sloupce důkaz, u neznámých zůstává, koho se ptát.
+- Na otázky o provozu je odpověď ze serveru cennější než z kódu. Když se liší, zapiš obě.
 
-1. `otazky.py` připraví prázdný `technologie.md` a k němu `technologie-stopy.md`: ke každé otázce místa v kódu, kde odpověď nejspíš leží. Jsou to vodítka podle vzorů v textu. Než stopu použiješ, otevři ji.
-2. Odpověď piš jednou nebo dvěma větami, konkrétně: „Tomcat 8.5.34, jedna instance na serveru app07“, ne „běží na aplikačním serveru“.
-3. Každá odpověď má štítek jistoty jako pravidla: **ověřeno** (máš místo v kódu nebo výpis ze serveru), **odvozeno** (usuzuješ), **neznámé** (z repozitáře to nejde), **netýká se** (u aplikace to nemá smysl, napiš proč).
-4. U ověřených a odvozených patří do posledního sloupce odkaz na místo. U neznámých nech, koho se zeptat. Z neznámých odpovědí pak `otazky.py --souhrn` složí dotazník, ve kterém má každý člověk otázky ke všem aplikacím najednou.
-5. Repozitář říká, jak aplikace běžet *měla*. Na otázky o provozu (server, verze databáze, účty, zálohy) je odpověď ze serveru cennější než z kódu. Když se liší, zapiš obě.
-
-Hvězdička ★ značí otázky pro vizitku a pro inventuru, kde na všechny není čas. Pro vypnutí aplikace jsou nejdůležitější T-21, T-23, T-24, T-43 a T-44, pro přepis T-16, T-19, T-30, T-31, T-47 a T-50, pro povýšení verzí T-06 až T-10, T-48 a T-50.
-
-Poslední sloupec říká, koho se ptát, když to repozitář neprozradí.
+Nejdůležitější navíc: pro vypnutí T-23, T-24 a T-44, pro přepis T-16, T-19, T-30, T-31, T-47 a T-50, pro povýšení verzí T-07 až T-09, T-48 a T-50.
 
 ## Běh a platforma
 
