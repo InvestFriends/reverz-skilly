@@ -43,7 +43,7 @@ Jedno pravidlo, jedno rozhodnutí. Nadpis musí dávat smysl i bez čtení zbytk
 |---|---|---|
 | „Systém validuje částku.“ | neříká jak | „Převod nad 100 000 Kč musí schválit druhý uživatel s rolí VEDOUCÍ.“ |
 | „Metoda `calcFee()` vrací `amt * 0.015`, když `typ == 2`.“ | je to kód, ne pravidlo | „Poplatek za expresní převod je 1,5 % z částky.“ |
-| „Pravděpodobně se kontroluje limit.“ | odhad bez důkazu | štítek „neznámé“ a otázka |
+| „Pravděpodobně se kontroluje limit.“ | odhad bez dokladu | štítek „neznámé“ a otázka |
 
 Nezapomeň na to, co se ztrácí nejčastěji:
 
@@ -99,4 +99,4 @@ Otázka má být taková, aby na ni šlo odpovědět jednou větou bez otevírá
 
 > **O-03** Sleva za věrnost se počítá od data podpisu ([kód](…)), příručka na straně 12 ale mluví o účinnosti smlouvy. Platí podpis? Navrhuju zachovat podpis, protože tak aplikace účtuje od roku 2011. *(zeptat se: obchod)*
 
-Tedy: co jsi našel, oba důkazy, tvůj návrh a koho se ptát. Seřaď je podle toho, kolik na nich záleží, ne podle pořadí v kódu.
+Tedy: co jsi našel, oba doklady, tvůj návrh a koho se ptát. Seřaď je podle toho, kolik na nich záleží, ne podle pořadí v kódu.
