@@ -12,6 +12,11 @@ import subprocess
 import sys
 import unicodedata
 
+try:
+    import re._parser as _sre  # Python 3.11+
+except ImportError:  # pragma: no cover
+    import sre_parse as _sre
+
 # ---------------------------------------------------------------- výstup na konzoli
 
 
@@ -320,6 +325,7 @@ TAJNE_VSUDE = [
 ]
 TAJNE_V_KODU = ("heslo přímo v kódu", re.compile(
     r"\b[\w.\-]{0,40}" + _SLOVO + r"\w{0,12}[\"']?\s*(?:=>|:=|=|:)\s*[\"'](?P<h>[^\"'\s]{4,})[\"']", re.I))
+SLOVO_HESLA = re.compile(_SLOVO, re.I)
 TAJNE_V_NASTAVENI = ("heslo v nastavení", re.compile(
     r"^[ \t]*[\w.\-]{0,60}" + _SLOVO + r"[\w.\-]{0,20}[ \t]*[=:][ \t]*[\"']?(?P<h>[^\"'\s#;,<>]{3,})", re.I | re.M))
 ZASTUPNE = re.compile(
@@ -339,12 +345,51 @@ def cisty_cobol(text: str) -> str:
     return "\n".join(radky)
 
 
+def predpony(vzor: re.Pattern) -> tuple[str, ...] | None:
+    """Doslovné začátky, jimiž musí každá shoda vzoru začínat, malými písmeny. None, když je určit nejde.
+    Python neumí rychle přeskočit text u vzorů typu \\b(?:a|b|c), na velkých repozitářích to stojí minuty.
+    Síto `any(p in text.lower() for p in predpony)` vyřadí soubory, kde vzor najít nemůže, výsledek se nezmění."""
+    def zacatky(polozky) -> list[str] | None:
+        polozky = [x for x in polozky]
+        while polozky and polozky[0][0] == _sre.AT:
+            polozky.pop(0)
+        if not polozky:
+            return None
+        op, av = polozky[0]
+        if op == _sre.BRANCH:
+            vysledek = []
+            for vetev in av[1]:
+                r = zacatky(vetev)
+                if r is None:
+                    return None
+                vysledek += r
+            return vysledek
+        if op == _sre.SUBPATTERN:
+            return zacatky(av[-1])
+        doslovne = ""
+        for op2, av2 in polozky:
+            if op2 != _sre.LITERAL:
+                break
+            doslovne += chr(av2)
+        return [doslovne.lower()] if len(doslovne) >= 3 else None
+    try:
+        r = zacatky(_sre.parse(vzor.pattern, vzor.flags))
+    except Exception:  # neznámá podoba stromu v jiné verzi Pythonu, síto se prostě nepoužije
+        return None
+    return tuple(sorted(set(r))) if r else None
+
+
+def muze_sedet(vzor_predpony: tuple[str, ...] | None, nizky_text: str) -> bool:
+    return vzor_predpony is None or any(p in nizky_text for p in vzor_predpony)
+
+
 def najdi_tajne(text: str, ext: str) -> list[tuple[int, str]]:
     """[(řádek, druh)]. Samotnou hodnotu nevrací nikdy, aby nemohla protéct do výstupu."""
     vzory = list(TAJNE_VSUDE)
-    if ext in NASTAVENI or ext in ("", ".sh", ".ksh", ".bat", ".cmd"):
+    slovo = SLOVO_HESLA.search(text) is not None  # rychlé síto, dlouhé vzory níž se zbytečně pouští na každé slovo
+    if slovo and (ext in NASTAVENI or ext in ("", ".sh", ".ksh", ".bat", ".cmd")):
         vzory.append(TAJNE_V_NASTAVENI)
-    if ext in KOD:
+    if slovo and ext in KOD:
         vzory.append(TAJNE_V_KODU)
     nalez: dict[int, str] = {}
     radky = None

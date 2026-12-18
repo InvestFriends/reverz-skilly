@@ -597,10 +597,17 @@ def rozbor(koren: str, jen: str, cil: int, vstupni_body: list | None = None) -> 
         if b[2] in modul_souboru:
             vstupu[b[2]] += 1
     popis = {}
+    sita = [sp.predpony(v) for _, v in DOTYKA_SE]
+    zasahy: dict[str, set] = {}  # soubor -> čeho se dotýká; každý text se čte jednou, ne jednou za každý vzor
+    def zasah(c: str, t: str) -> set:
+        if c not in zasahy:
+            nizky = t.lower()
+            zasahy[c] = {n for (n, v), s in zip(DOTYKA_SE, sita) if sp.muze_sedet(s, nizky) and v.search(t)}
+        return zasahy[c]
     for m, soubory in moduly.items():
         dotyky = {}
         for nazev, vzor in DOTYKA_SE:
-            kde = [c for c in soubory if vzor.search(texty[c])] + [c for c, t in xml_modulu[m] if vzor.search(t)]
+            kde = [c for c in soubory if nazev in zasah(c, texty[c])] + [c for c, t in xml_modulu[m] if nazev in zasah(c, t)]
             if kde:
                 prvni = kde[0]
                 obsah = texty.get(prvni) or dict(xml_modulu[m])[prvni]

@@ -2,7 +2,7 @@
   "name": "reverzni-inzenyrstvi",
   "description": "Reverzní inženýrství starých firemních aplikací na GitHubu: inventura repozitářů, rozbor aplikace s důkazy v kódu, architektura, komponenty a verze, technologické otázky, podklady pro přepis nebo vypnutí. Výstupy česky.",
   "author": {
-    "name": "InvestFriends"
+    "name": "Jan Mach (JohnyM)"
   },
   "repository": "https://github.com/InvestFriends/reverz-skilly",
   "license": "MIT"

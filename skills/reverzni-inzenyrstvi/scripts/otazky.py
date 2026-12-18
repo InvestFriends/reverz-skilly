@@ -224,13 +224,15 @@ def z_podkladu(slozka: str) -> dict[str, list[str]]:
     return r
 
 
-def z_textu(koren: str, jen: str) -> dict[str, list[str]]:
+def z_textu(koren: str, jen: str, otazky: set | None = None) -> dict[str, list[str]]:
+    """Stopy jen k vybraným otázkám, ostatní vzory se na velkém repozitáři zbytečně pouští na každý soubor."""
+    stopy = [(i, s, sp.predpony(s[2])) for i, s in enumerate(STOPY) if otazky is None or s[0] in otazky]
     nalezy: dict[tuple, list] = {}
     for c in sp.seznam_souboru(koren, jen):
         if sp.je_cizi(c) or sp.je_generovany(c) or ZBYTECNE.search(c) or sp.TESTY.search(c):
             continue
-        ext, text = sp.pripona(c), None
-        for i, (ot, popis, vzor, pripony, cesta, citlive) in enumerate(STOPY):
+        ext, text, nizky = sp.pripona(c), None, ""
+        for i, (ot, popis, vzor, pripony, cesta, citlive), sito in stopy:
             if pripony and ext not in pripony or cesta and not cesta.search(c):
                 continue
             if vzor.pattern == r"\A":  # stačí, že soubor existuje
@@ -246,7 +248,8 @@ def z_textu(koren: str, jen: str) -> dict[str, list[str]]:
                         text = ""
                     if ext in (".xml", ".config"):
                         text = re.sub(r"<!--[\s\S]*?-->", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
-            if not text:
+                nizky = text.lower()
+            if not text or not sp.muze_sedet(sito, nizky):
                 continue
             videne = set()
             for m in vzor.finditer(text):
@@ -279,7 +282,7 @@ def zpracuj(koren: str, jen: str, vystup: str, vsechny: bool = False) -> dict:
     arch = os.path.join(vystup, "technologie.md")
     v_archu = odpovedi(arch) if os.path.exists(arch) else {}
     otazky = [o for o in katalog() if vsechny or o["hlavni"] or o["id"] in v_archu]
-    podklady, text = z_podkladu(vystup), z_textu(koren, jen)
+    podklady, text = z_podkladu(vystup), z_textu(koren, jen, {o["id"] for o in otazky})
     adresa, nazev = sp.adresa_repozitare(koren)
     nazev = (nazev or os.path.basename(os.path.abspath(koren))) + (f" / {jen.strip('/')}" if jen else "")
     r = [f"# Stopy k technologickým otázkám: {nazev}", "",

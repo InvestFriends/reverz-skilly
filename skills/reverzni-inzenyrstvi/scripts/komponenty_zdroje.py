@@ -691,6 +691,7 @@ PRIPOJENI = [(re.compile(v, re.I | re.M), j, d, jak) for v, j, d, jak in [
     (r"\bcom\.ibm\.mq\b|\bMQCONN\b|CALL\s+['\"]MQ(?:OPEN|GET|PUT1?)\b|\bIBM\.WMQ\b|\bMQSeries\b", "IBM MQ", "služba", "dspmqver nebo správce front"), (r"EXEC\s+CICS\b", "CICS TS", "aplikační server", "správce mainframu"),
     (r"\bCBLTDLI\b|EXEC\s+DLI\b", "IMS", "databáze", "správce mainframu"), (r"^.{6} +EXEC\s+SQL\b", "Db2 pro z/OS", "databáze", "správce mainframu"),
 ]]
+PRIPOJENI_SITO = [sp.predpony(v) for v, *_ in PRIPOJENI]
 KDE_HLEDAT_PRIPOJENI = {".xml", ".properties", ".config", ".yml", ".yaml", ".json", ".ini", ".conf", ".neon", ".udl", ".java", ".cs", ".vb", ".php", ".asp", ".asa", ".bas",
                         ".frm", ".cls", ".pas", ".dfm", ".py", ".pl", ".pm", ".cbl", ".cob", ".sh", ".bat", ".cmd", ".ps1", ".inc", ".srw", ".sra", ".sru"}
 PRITOMNOST = [(re.compile(v, re.I), j, jak) for v, j, jak in [
@@ -759,8 +760,9 @@ def stopy(s: Soupis, cesta: str, ext: str) -> None:
 def pripojeni(s: Soupis, cesta: str, text: str) -> None:
     if not text:
         return
-    for vzor, jmeno, druh, jak in PRIPOJENI:
-        m = vzor.search(text)
+    nizky = text.lower()
+    for (vzor, jmeno, druh, jak), sito in zip(PRIPOJENI, PRIPOJENI_SITO):
+        m = vzor.search(text) if sp.muze_sedet(sito, nizky) else None
         if m:
             s.texty.setdefault(cesta, text)
             s.pridej(druh, jmeno, "", cesta, m.start(), poznamka=f"podle připojení v kódu; verzi řekne: {jak}")

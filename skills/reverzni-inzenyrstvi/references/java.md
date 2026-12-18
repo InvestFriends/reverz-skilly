@@ -20,7 +20,8 @@
 | REST | `@Path` |
 | EJB | `@Stateless`, `@Stateful`, `ejb-jar.xml`; vzdálené rozhraní (`@Remote`) znamená, že ho volá jiná aplikace |
 | Zprávy | `@MessageDriven`, `onMessage()`, `@JmsListener`, kontejnery posluchačů ve Spring XML |
-| Časované | `@Scheduled`, `@Schedule`, Quartz (`quartz_jobs.xml`, `CronTrigger` ve Spring XML, tabulky `QRTZ_*`), Spring Batch |
+| Časované a dávky | `@Scheduled`, `@Schedule`, Quartz (`quartz_jobs.xml`, `CronTrigger` ve Spring XML, tabulky `QRTZ_*`), Spring Batch (`Tasklet`, `ItemReader`, `ItemProcessor`, `ItemWriter`, `<batch:job>`), Kuali (třídy z `AbstractStep`, beany `parent="scheduledJobDescriptor"` v `*SpringBeans.xml`), OFBiz (`JobSandbox`) |
+| OFBiz | služby v `servicedef/*.xml`, adresy `<request-map>` v `controller.xml`, obrazovky ve `widget/*Screens.xml` |
 | Desktop | `main()`, `JFrame`, obsluha v `actionPerformed`, `.jnlp` u Java Web Start |
 | GWT | `*.gwt.xml`, rozhraní `RemoteService` |
 

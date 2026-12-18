@@ -1,6 +1,6 @@
 # Ostatní technologie
 
-Obsah: [PHP](#php) · [Delphi](#delphi) · [PowerBuilder](#powerbuilder) · [FoxPro](#foxpro) · [Access a Excel](#access-a-excel) · [Lotus Notes](#lotus-notes) · [SAP ABAP](#sap-abap) · [Perl, Python, Ruby](#perl-python-ruby) · [Starý JavaScript a Flash](#starý-javascript-a-flash) · [C a C++](#c-a-c) · [Skripty a ETL](#skripty-a-etl) · [Když zdroj chybí](#když-zdroj-chybí)
+Obsah: [PHP](#php) · [Webové aplikace v JavaScriptu](#webové-aplikace-v-javascriptu) · [Delphi](#delphi) · [PowerBuilder](#powerbuilder) · [FoxPro](#foxpro) · [Access a Excel](#access-a-excel) · [Lotus Notes](#lotus-notes) · [SAP ABAP](#sap-abap) · [Perl, Python, Ruby](#perl-python-ruby) · [Starý JavaScript a Flash](#starý-javascript-a-flash) · [C a C++](#c-a-c) · [Skripty a ETL](#skripty-a-etl) · [Když zdroj chybí](#když-zdroj-chybí)
 
 ## PHP
 
@@ -8,6 +8,15 @@ Obsah: [PHP](#php) · [Delphi](#delphi) · [PowerBuilder](#powerbuilder) · [Fox
 - **Nette:** `*Presenter.php`, metody `action*`, `render*`, `handle*` a `createComponent*` (formuláře). Adresy v `RouterFactory`, služby v `.neon`, logika i v šablonách `.latte`.
 - **Zend Framework 1:** `application/controllers/*Controller.php`, metody `*Action`. **CodeIgniter:** `application/controllers`. **Symfony, Laravel:** anotace nebo soubory s cestami.
 - **Pasti:** `register_globals` (proměnná z adresy se objeví sama od sebe), porovnání `==` s převodem typů, `$_REQUEST` míchající zdroje, `@` potlačující chyby, verze PHP v `composer.json` nebo `.htaccess`.
+
+## Webové aplikace v JavaScriptu
+
+Novější aplikace v Reactu, Vue nebo Next.js mívají logiku rozdělenou mezi prohlížeč, serverové funkce a databázi.
+
+- **Obrazovky:** React Router `<Route path>` nebo `createBrowserRouter`, Vue Router `routes`, v Next.js soubory `app/**/page.tsx` a `pages/**`. Trasa `*` jen přesměrovává.
+- **Serverová část:** `app/**/route.ts` a `pages/api/**` v Next.js, `api/*.ts` na Vercelu, `netlify/functions`, `supabase/functions/*/index.ts`, soubory začínající `"use server"` (serverové akce).
+- **Supabase:** prohlížeč čte a zapisuje tabulky přímo (`.from('x').select()`), takže o tom, kdo smí co vidět, rozhodují pravidla `CREATE POLICY` v migracích. Přečti je všechna a ke každé tabulce zapiš, kdo ji smí číst a měnit. Funkce volané přes `.rpc()` běží v databázi; když mají `SECURITY DEFINER`, obcházejí pravidla.
+- **Pasti:** tajný klíč (`service_role`, `SUPABASE_SERVICE_ROLE_KEY`) v kódu pro prohlížeč, proměnné `NEXT_PUBLIC_*` a `VITE_*` jsou veřejné, tabulka bez zapnutého `ENABLE ROW LEVEL SECURITY` je otevřená každému s veřejným klíčem.
 
 ## Delphi
 

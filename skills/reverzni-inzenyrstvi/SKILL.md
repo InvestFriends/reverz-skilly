@@ -73,7 +73,7 @@ python3 -I <skill>/scripts/otisk.py klony/APLIKACE --vystup reverz/APLIKACE --po
 
 `--podpora` zjistí konec podpory na `endoflife.date`. Odejdou tam jen názvy veřejných produktů; když si to uživatel nepřeje, přepínač vynech.
 
-Vzniknou `otisk.md` (začni jím), `komponenty.md`, `moduly.md`, `vstupni-body.csv`, `technologie-stopy.md` a prázdný `technologie.md`. Jsou to vodítka podle vzorů v textu, nic nedokazují. Když je v repozitáři víc aplikací, pusť otisk na každou zvlášť přes `--jen SLOZKA` a s vlastním `--vystup`.
+Vzniknou `otisk.md` (začni jím), `komponenty.md`, `moduly.md`, `vstupni-body.csv`, `technologie-stopy.md` a prázdný `technologie.md`. Jsou to vodítka podle vzorů v textu, nic nedokazují. Když je v repozitáři víc aplikací, pusť otisk na každou zvlášť přes `--jen SLOZKA` a s vlastním `--vystup`. U velkých repozitářů (tisíce souborů) běží otisk i pár minut a průběh hlásí na chybový výstup; dej příkazu delší časový limit, např. 10 minut.
 
 Hlavní větev nemusí být to, co běží v provozu. Podívej se na novější větve, značky a nasazení a v kartě uveď, kterou verzi popisuješ.
 
@@ -82,10 +82,10 @@ Potom přečti příručky k technologiím, které otisk našel:
 | V otisku je | Přečti |
 |---|---|
 | databáze, tedy skoro vždy | `references/databaze.md` |
-| Java, JSP, Struts, Spring, EJB, JSF | `references/java.md` |
+| Java, JSP, Struts, Spring, EJB, JSF, Spring Batch, Kuali, OFBiz | `references/java.md` |
 | .NET, WebForms, WCF, VB.NET, VB6, Classic ASP | `references/dotnet.md` |
 | COBOL, JCL, CICS, IMS, PL/I, RPG | `references/mainframe.md` |
-| PHP, Delphi, PowerBuilder, FoxPro, Access, Excel, Notes, ABAP, Perl, Python, skripty | `references/ostatni.md` |
+| PHP, React, Vue, Next.js, Supabase, Delphi, PowerBuilder, FoxPro, Access, Excel, Notes, ABAP, Perl, Python, skripty | `references/ostatni.md` |
 
 ### 2. Potvrď verze
 

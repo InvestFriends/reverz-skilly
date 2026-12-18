@@ -42,29 +42,40 @@ def stahni_podporu(produkty: list[str], zdroj: str, soubor: str, stahovat: bool)
             mezipamet = json.load(f)
     if not stahovat:
         return mezipamet, ""
-    chyba = ""
-    for produkt in produkty:
+    chyby: dict[str, str] = {}  # produkt -> důvod; jedna chyba sítě nesmí zastavit ostatní produkty
+    po_sobe = 0
+    for i, produkt in enumerate(produkty):
         stare = mezipamet.get(produkt)
         if stare and (date.today() - date.fromisoformat(stare["stazeno"])).days < 30:
             continue
+        if po_sobe >= 3:  # třikrát za sebou nic, zdroj je zřejmě nedostupný, dál se jen čeká na časové limity
+            for zbyvajici in produkty[i:]:
+                if not mezipamet.get(zbyvajici):
+                    chyby.setdefault(zbyvajici, "nezkoušeno, zdroj třikrát za sebou neodpověděl")
+            break
         zadost = urllib.request.Request(f"{zdroj}/api/v1/products/{produkt}", headers={"Accept": "application/json", "User-Agent": "reverz-skilly"})
         try:
             with urllib.request.urlopen(zadost, timeout=20) as odpoved:
                 vysledek = json.load(odpoved)["result"]
             mezipamet[produkt] = {"stazeno": date.today().isoformat(), "label": vysledek.get("label", produkt), "releases": [
                 {k: r.get(k) for k in ("name", "label", "isEol", "eolFrom", "eoesFrom")} for r in vysledek["releases"]]}
+            po_sobe = 0
         except urllib.error.HTTPError as e:
             if e.code == 404:
+                po_sobe = 0
                 continue
-            chyba = f"HTTP {e.code}"
-            break
+            chyby[produkt], po_sobe = f"HTTP {e.code}", po_sobe + 1
         except (OSError, ValueError, KeyError) as e:
-            chyba = str(getattr(e, "reason", e))[:120]
-            break
+            chyby[produkt], po_sobe = str(getattr(e, "reason", e))[:120], po_sobe + 1
     os.makedirs(os.path.dirname(soubor) or ".", exist_ok=True)
     with open(soubor, "w", encoding="utf-8") as f:
         json.dump(mezipamet, f, ensure_ascii=False, indent=1)
-    return mezipamet, chyba
+    if not chyby:
+        return mezipamet, ""
+    duvody = sorted(set(chyby.values()) - {"nezkoušeno, zdroj třikrát za sebou neodpověděl"}) or sorted(set(chyby.values()))
+    stare = [p for p in chyby if p in mezipamet]
+    return mezipamet, (f"{len(chyby)} z {len(produkty)} produktů: {', '.join(sorted(chyby))}; důvod: {'; '.join(duvody)[:200]}"
+                       + (f"; u {', '.join(stare)} se použila starší stažená data" if stare else ""))
 
 
 def cesky(datum: str) -> str:

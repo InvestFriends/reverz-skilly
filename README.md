@@ -108,6 +108,6 @@ Skripty jdou použít i samostatně, každý vypíše nápovědu s `--help`:
 
 ## Licence
 
-Skill je zdarma pod [licencí MIT](LICENSE): smíš ho používat, upravovat i šířit, i komerčně, jen zachovej uvedení autora a text licence.
+Autor: Jan Mach (JohnyM). Skill je zdarma pod [licencí MIT](LICENSE): smíš ho používat, upravovat i šířit, i komerčně, jen zachovej uvedení autora a text licence.
 
 Pokud ti skill ušetřil práci a chceš autora podpořit, můžeš si ho koupit na [Agensi](https://www.agensi.io/skills/reverz-skills).

@@ -24,6 +24,7 @@ import math
 import os
 import re
 import sys
+import time
 from bisect import bisect_left
 from collections import Counter, defaultdict
 
@@ -61,6 +62,13 @@ VSTUPY = [
     V("EJB", JAVA, r'@(?P<m>Stateless|Stateful|MessageDriven)\b[^;{]*?\bclass\s+(?P<n>\w+)', "{m} {n}"),
     V("plánovaná úloha", JAVA, r'@(?:Scheduled|Schedule)\s*\((?P<n>[^)]{0,160})\)', "{soubor}: {n}"),
     V("plánovaná úloha", JAVA + " .cs", r'class\s+(?P<n>\w+)[^{;]*(?:\bimplements\b|\bextends\b|:)[^{;]*\b(?:Job|StatefulJob|QuartzJobBean|IJob|TimerTask)\b'),
+    V("dávkový krok", JAVA, r'class\s+(?P<n>\w+)[^{;]*(?:\bimplements\b|\bextends\b)[^{;]*\b(?:AbstractStep|AbstractWrappedBatchStep|Tasklet|ItemReader|ItemStreamReader|ItemProcessor|ItemWriter|ItemStreamWriter)\b'),  # Kuali, Spring Batch
+    V("dávkový krok", JAVA, r'class\s+(?P<n>\w+)[^{;]*\bimplements\s+(?:[\w.<>]+\s*,\s*)*Step\b'),
+    V("dávková úloha", ".xml", r'<bean\b[^>]*?\bid="(?P<n>[^"]+)"[^>]*?\bparent="(?P<m>scheduled|unscheduled)JobDescriptor"', "{n} ({m})"),  # Kuali
+    V("dávková úloha", ".xml", r'<batch:job\b[^>]*?\bid="(?P<n>[^"]+)"'),  # Spring Batch
+    V("služba", ".xml", r'<service\s+name="(?P<n>[^"]+)"', "{n}", r"(?:^|/)servicedef/"),  # OFBiz
+    V("HTTP", ".xml", r'<request-map\s+uri="(?P<n>[^"]+)"', "{n}", r"(?:^|/)controller\.xml$"),  # OFBiz
+    V("plánovaná úloha", ".xml", r'<JobSandbox\b[^>]*?\bjobName="(?P<n>[^"]+)"'),  # OFBiz
     V("plánovaná úloha", ".xml", r'(?:name="cronExpression"[^>]*?(?:value="|>\s*<value>)|<cron-expression>|<task:scheduled\b[^>]*?cron=")\s*(?P<n>[^"<]+)'),
     V("příjem zpráv", JAVA, r'@(?:JmsListener|KafkaListener|RabbitListener)\s*\((?P<n>[^)]{0,160})\)', "{soubor}: {n}"),
     V("příjem zpráv", JAVA, r'void\s+(?P<n>onMessage)\s*\(', "{soubor}.{n}"),
@@ -95,6 +103,10 @@ VSTUPY = [
     V("úloha na pozadí", ".py", r'@(?:\w+\.)?(?:shared_task|periodic_task|task)\b[^\n]*\n(?:@[^\n]*\n)*\s*def\s+(?P<n>\w+)'),
     V("HTTP", ".rb", r'^\s*(?P<m>get|post|put|delete|patch|match|resources?|root)\b\s*\(?\s*:?[\'"]?(?P<n>[\w/:#.\-]+)', "{m} {n}", r"routes[^/]*\.rb$|config/routes/"),
     V("HTTP", ".js .ts .mjs", r'\b(?:app|router|server|api)\.(?P<m>get|post|put|delete|patch|all)\(\s*[\'"`](?P<n>/[^\'"`]*)', "{m} {n}"),
+    V("obrazovka", ".jsx .tsx .js .ts", r'<Route\b[^>]*?\bpath\s*=\s*\{?\s*["\'`](?P<n>[^"\'`]+)'),  # React Router
+    V("HTTP", ".js .ts .mjs .cjs", r'^export\s+default\s+(?:async\s+)?function\s*\w*\s*\(\s*(?:req|request)\b', "{cesta}", r"(?:^|/)api/"),  # Vercel
+    V("HTTP", ".js .ts .mjs", r'^(?:export\s+(?:const|async\s+function|function)\s+handler\b|exports\.handler\s*=)', "{cesta}", r"(?:^|/)netlify/functions/"),
+    V("serverová funkce", ".ts .js", r'^\s*(?:Deno\.serve|serve)\s*\(', "{funkce}", r"(?:^|/)supabase/functions/[^/_][^/]*/index\.[jt]s$"),
     V("HTTP", ".go", r'(?:HandleFunc|\.(?:GET|POST|PUT|DELETE|PATCH))\(\s*"(?P<n>/[^"]*)"'),
     # mainframe
     V("dávka JCL", ".jcl .proc .prc .txt", r'^//(?P<n>[A-Z$#@][A-Z0-9$#@]{0,7})\s+JOB\b'),
@@ -114,6 +126,41 @@ PODLE_PRIPONY = {
     ".dtsx": "ETL balíček", ".rdl": "sestava", ".rdlc": "sestava", ".jrxml": "sestava", ".rpt": "sestava", ".cgi": "skript CGI",
     ".sh": "skript", ".ksh": "skript", ".bat": "skript", ".cmd": "skript", ".ps1": "skript",
 }
+SMEROVAC = re.compile(r"\b(?:create(?:Browser|Hash|Memory)Router|createRoutesFromElements|useRoutes|new\s+VueRouter|createRouter)\s*\(")
+TRASA_V_OBJEKTU = re.compile(r"""\bpath\s*:\s*["'`](?P<n>[^"'`]*)["'`]""")
+NEXT_APP = re.compile(r"(?:^|/)app/(?P<t>(?:[^/]+/)*)(?P<d>page|route)\.(?:jsx?|tsx?|mdx)$")
+NEXT_PAGES = re.compile(r"(?:^|/)pages/(?P<t>(?:[^/]+/)*[^/]+)\.(?:jsx?|tsx?|mdx)$")
+NEXT_METODA = re.compile(r"^export\s+(?:async\s+)?(?:function|const)\s+(?P<m>GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b", re.M)
+SERVEROVA_AKCE = re.compile(r"^export\s+(?:async\s+)?(?:function\s+|const\s+)(?P<n>\w+)", re.M)
+
+
+def webove_vstupy(cesta: str, text: str, radky, next_js: bool) -> list[list]:
+    """Obrazovky a rozhraní moderních webů: trasy v objektu směrovače, Next.js podle souborů, serverové akce."""
+    nalez = []
+    if SMEROVAC.search(text):  # React Router a Vue Router zapsané jako objekty
+        for m in TRASA_V_OBJEKTU.finditer(text):
+            nalez.append(["obrazovka", m.group("n") or "/", cesta, radky.cislo(m.start("n")), ""])
+    if next_js:
+        def adresa(t):
+            casti = [c for c in t.strip("/").split("/") if c and not (c.startswith("(") and c.endswith(")")) and not c.startswith("@")]
+            return "/" + "/".join(casti)
+        m = NEXT_APP.search(cesta)
+        if m and "node_modules/" not in cesta:
+            if m.group("d") == "page":
+                nalez.append(["obrazovka", adresa(m.group("t")), cesta, 1, ""])
+            else:
+                metody = NEXT_METODA.findall(text) or ["?"]
+                nalez.append(["HTTP", f"{' '.join(metody)} {adresa(m.group('t'))}", cesta, radky.cislo(NEXT_METODA.search(text).start()) if NEXT_METODA.search(text) else 1, ""])
+        m = NEXT_PAGES.search(cesta)
+        if m and not re.search(r"(?:^|/)_(?:app|document|error)$|(?:^|/)_middleware$", m.group("t")):
+            t = re.sub(r"(?:^|/)index$", "", m.group("t"))
+            nalez.append(["HTTP" if t.startswith("api/") or t == "api" else "obrazovka", "/" + t, cesta, 1, ""])
+    if re.match(r"""\s*(?://[^\n]*\n\s*|/\*[\s\S]*?\*/\s*)*["']use server["']""", text):
+        for m in SERVEROVA_AKCE.finditer(text):
+            nalez.append(["serverová akce", m.group("n"), cesta, radky.cislo(m.start("n")), ""])
+    return nalez
+
+
 CRON = re.compile(r"^\s*(?P<n>(?:[\d*/,\-]+\s+){5}\S.*)$", re.M)
 CRON_SOUBOR = re.compile(r"(?:^|/)(?:crontab|cron(?:\.d/|[^/]*$))|\.cron(?:tab)?$", re.I)
 OBSLUHA = re.compile(
@@ -132,6 +179,9 @@ CTE = re.compile(r"\b(\w+)\s+AS\s*\(\s*SELECT\b", re.I)
 OBJEKT = re.compile(
     r"\bCREATE\s+(?:OR\s+(?:REPLACE|ALTER)\s+)?(?:(?:NON)?EDITIONABLE\s+)?(?:GLOBAL\s+TEMPORARY\s+|PUBLIC\s+|FORCE\s+|MATERIALIZED\s+|UNIQUE\s+)*"
     r"(?P<d>TABLE|VIEW|PROCEDURE|PROC|FUNCTION|PACKAGE\s+BODY|PACKAGE|TRIGGER|SEQUENCE|SYNONYM|DATABASE\s+LINK)\s+(?:IF\s+NOT\s+EXISTS\s+)?" + _ID, re.I)
+DOTAZ_KLIENTA = re.compile(r"""\.from\(\s*["'`](?P<t>\w+)["'`]\s*\)\s*\.\s*(?P<o>select|insert|update|upsert|delete)\b""")
+RPC = re.compile(r"""\.rpc\(\s*["'`](?P<n>\w+)""")
+POLITIKA = re.compile(r"""\bCREATE\s+POLICY\s+["'`]?(?P<n>[^"'`\n]+?)["'`]?\s+ON\s+(?P<t>[\w."]+)""", re.I)
 MAPOVANI = [
     re.compile(r'@Table\s*\([^)]*?\bname\s*=\s*"(?P<t>[^"]+)"'),
     re.compile(r'\[Table\s*\(\s*(?:Name\s*=\s*)?"(?P<t>[^"]+)"'), re.compile(r'\.ToTable\s*\(\s*"(?P<t>[^"]+)"'),
@@ -243,6 +293,8 @@ def rozbor(koren: str, jen: str) -> dict:
     moduly, kopie, lfs, velke, hlasky, velikost_souboru, husta = set(), set(), [], [], [], {}, []
     jcl_programy = defaultdict(set)
 
+    next_js = any(c.rsplit("/", 1)[-1] == "package.json" and not sp.je_cizi(c) and re.search(r'"next"\s*:', sp.precti(os.path.join(koren, c))[0] or "")
+                  for c in cesty)
     for cesta in cesty:
         ext, jmeno = sp.pripona(cesta), cesta.rsplit("/", 1)[-1]
         plna = os.path.join(koren, cesta)
@@ -332,8 +384,12 @@ def rozbor(koren: str, jen: str) -> dict:
                 skupiny = {k: " ".join((v or "").split()) for k, v in shoda.groupdict().items()}
                 if predpona and shoda.group(0).startswith("@"):
                     skupiny["n"] = predpona.rstrip("/") + "/" + skupiny.get("n", "").lstrip("/") if skupiny.get("n") else predpona
-                nazev = tvar.format(**{"n": "", "m": "", **skupiny, "soubor": zaklad}).strip()
+                funkce = cesta.split("/functions/")[-1].split("/")[0] if "/functions/" in cesta else ""
+                nazev = tvar.format(**{"n": "", "m": "", **skupiny, "soubor": zaklad, "cesta": cesta, "funkce": funkce}).strip()
                 vstupy.append([typ, nazev[:120], cesta, radky.cislo(shoda.start("n") if skupiny.get("n") else shoda.start()), ""])
+        if ext in (".js", ".jsx", ".ts", ".tsx", ".mjs"):
+            vstupy += webove_vstupy(cesta, text, radky, next_js)
+            vstupy = [v for v in vstupy if not (v[0] == "obrazovka" and v[1] in ("*", "**", "/*"))]  # zachytávací trasa jen přesměrovává
         if ext in PODLE_PRIPONY and not cesta.startswith(".github/"):
             poznamka = ""
             if ext in (".aspx", ".frm", ".dfm"):
@@ -356,6 +412,17 @@ def rozbor(koren: str, jen: str) -> dict:
                 vstupy.append(["plánovaná úloha", shoda.group("n")[:120], cesta, radky.cislo(shoda.start("n")), ""])
 
         # data
+        if ext in (".js", ".jsx", ".ts", ".tsx", ".mjs", ".vue", ".svelte"):  # Supabase, Knex a podobní klienti databáze
+            for m in DOTAZ_KLIENTA.finditer(text):
+                z = tabulky[m.group("t").lower()]
+                z["pise" if m.group("o") != "select" else "cte"] += 1
+                z["nazev"] = z["nazev"] or m.group("t")
+                z["soubory"].add(cesta)
+            for m in RPC.finditer(text):
+                vstupy.append(["funkce databáze (RPC)", m.group("n"), cesta, radky.cislo(m.start("n")), "funkce v databázi dostupná z prohlížeče, ověř oprávnění"])
+        if ext in (".sql", ".ddl"):
+            for m in POLITIKA.finditer(text):
+                objekty.append(["POLICY", f"{holy_nazev(m.group('t'))}: {m.group('n').strip()}", cesta, radky.cislo(m.start())])
         if jazyk or ext == ".xml":
             if ext in COBOL or ext in (".pc", ".sqlrpgle"):
                 useky = [(m.start(1), m.group(1)) for m in re.finditer(r"EXEC\s+SQL\b([\s\S]*?)(?:END-EXEC|;)", text, re.I)]
@@ -618,6 +685,10 @@ def souhrn(o: dict) -> str:
     r += ["", "Tabulky podle výskytu v dotazech (dotazy skládané za běhu tu nejsou):", ""]
     r += tabulka(["Tabulka", "Čtení", "Zápis", "Kde"], [[n, c, p, ", ".join(f"`{s}`" for s in so[:2]) + (f" a {len(so) - 2} dalších" if len(so) > 2 else "")]
                                                        for n, c, p, so in o["tabulky"]], 30)
+    politiky = [x for x in o["databazove_objekty"] if x[0] == "POLICY"]
+    if politiky:
+        r += ["", f"Pravidla přístupu k řádkům (RLS), celkem {len(politiky)}. Rozhodují o tom, kdo smí data číst a měnit, přečti je všechna:", ""]
+        r += tabulka(["Tabulka a pravidlo", "Kde"], [[n, f"`{c}:{l}`"] for _, n, c, l in politiky], 30)
     if o["datove_soubory"]:
         r += ["", "Datové soubory (COBOL, CICS):", ""] + tabulka(
             ["Soubor", "Čtení", "Zápis", "Programů"], [[n, c or "", p or "", len(s)] for n, c, p, s in o["datove_soubory"]], 30)
@@ -659,8 +730,16 @@ def main() -> int:
     if os.path.abspath(a.vystup).startswith(os.path.abspath(a.klon) + os.sep):
         print("Výstup nepatří do rozebíraného repozitáře, zvol složku mimo něj.", file=sys.stderr)
         return 2
+    zacatek = time.monotonic()
+    velky = len(sp.seznam_souboru(a.klon, a.jen)) > 2000
+
+    def prubeh(co: str) -> None:  # u velkých repozitářů je vidět, že běh nestojí
+        if velky:
+            print(f"[{time.monotonic() - zacatek:4.0f} s] {co}", file=sys.stderr, flush=True)
+    prubeh("vstupní body, data a tajné údaje")
     o = rozbor(a.klon, a.jen)
     os.makedirs(a.vystup, exist_ok=True)
+    prubeh("verze komponent")
     zaznamy, upozorneni = komponenty.zpracuj(a.klon, a.jen, a.vystup, a.podpora, a.zdroj_podpory)
     o["hlavni_komponenty"] = komponenty.hlavni(zaznamy)
     with open(os.path.join(a.vystup, "otisk.json"), "w", encoding="utf-8") as f:
@@ -679,8 +758,11 @@ def main() -> int:
         for i, (typ, nazev, soubor, radek, poznamka) in enumerate(o["vstupni_body"], 1):
             minule = stare.get((typ, nazev, soubor), {})
             w.writerow([f"V-{i:03d}", typ, nazev, soubor, radek, poznamka or minule.get("poznamka", ""), minule.get("stav") or "nečteno"])
+    prubeh("moduly")
     m = architektura.zpracuj(a.klon, a.jen, a.vystup, vstupni_body=o["vstupni_body"])
+    prubeh("stopy k technologickým otázkám")
     t = otazky.zpracuj(a.klon, a.jen, a.vystup)
+    prubeh("hotovo")
     print(f"Hotovo. Souborů: {o['souboru']}, vstupních bodů: {len(o['vstupni_body'])}, tabulek v dotazech: {len(o['tabulky'])}, komponent: {len(zaznamy)}, "
           f"modulů: {len(m['moduly'])}, podezření na hesla nebo klíče: {len(o['tajne'])}.")
     print(f"Ve složce {a.vystup} přečti nejdřív otisk.md, pak komponenty.md a moduly.md. Technologických otázek se stopou v kódu: {t['se_stopou']} z {t['otazek']} (technologie-stopy.md).")
