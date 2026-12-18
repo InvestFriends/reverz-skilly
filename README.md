@@ -9,7 +9,7 @@ Skill pro AI agenta, který rozebere staré firemní aplikace přímo ze zdrojov
 
 ## Co umí
 
-Standardně udělá **kartu aplikace s manažerským shrnutím, soupis verzí a odpovědi na 14 hlavních technologických otázek**. Zbytek jen na požádání.
+Před každou analýzou aplikace i portfolia se **zeptá, jak podrobná má být**: u aplikace základní, standardní, nebo úplná, u portfolia jen přehled, základní karty, nebo kombinace s podrobnějším rozborem vybraných aplikací.
 
 | Řekni agentovi | Dostaneš |
 |---|---|

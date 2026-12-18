@@ -26,7 +26,25 @@ Výsledek má člověku, který kód nikdy neviděl, dovolit rozhodnout, co s ap
 | přepracovat, migrovat nebo přejít na nové verze | analýza, architektura a všech 50 otázek | u přepracování navíc `zadani-prepisu.md` |
 | ukončit provoz | [dopadová analýza](#ukončení-provozu) | `dopad-vypnuti.md` |
 
-Víc, než říká tabulka, nedělej, dokud o to uživatel nepožádá. Ptej se jen na to, co nezjistíš sám a co by změnilo celou práci. U více aplikací udělej nejdřív jednu pilotní a další až v podobě, kterou uživatel odsouhlasil.
+## Nejdřív se zeptej na hloubku
+
+Před každou analýzou aplikace i před každým portfoliem se uživatele **vždy zeptej, jak podrobná má být**, i když tabulka výše něco navrhuje. Hloubka rozhoduje o čase na desítky hodin a jinak se to nepozná. Nabídni možnosti a doporuč jednu podle cíle:
+
+| Jedna aplikace | Co obsahuje |
+|---|---|
+| **Základní** | otisk, ověřené verze, karta po oddíl 1 (manažerské shrnutí a funkční rozsah), 14 hlavních otázek |
+| **Standardní** | celá karta včetně obchodních pravidel, 14 hlavních otázek |
+| **Úplná** | standardní, navíc samostatná architektura a všech 50 otázek; před přepracováním, migrací nebo ukončením provozu |
+
+| Portfolio | Co obsahuje |
+|---|---|
+| **Přehled** | inventura repozitářů a `portfolio.md` bez analýzy jednotlivých aplikací |
+| **Základní karty** | přehled a ke každé aplikaci základní analýza |
+| **Kombinované** | základní karty a u vybraných aplikací standardní nebo úplná; vyber je s uživatelem |
+
+Když hloubku uvedl už v zadání, potvrď ji jednou větou a pokračuj. Když se odpovědi nedočkáš, protože práce běží bez dozoru, zvol u aplikace základní a u portfolia přehled a napiš to na začátek výstupu.
+
+Víc, než je domluveno, nedělej. Jinak se ptej jen na to, co nezjistíš sám a co by změnilo celou práci. U více aplikací udělej nejdřív jednu pilotní a další až v podobě, kterou uživatel odsouhlasil.
 
 ## Bezpečnost
 
@@ -41,6 +59,8 @@ Staré firemní repozitáře jsou plné ostrých hesel a skutečných dat, proto
 - **Bezpečnostní nálezy** popiš v samostatném `bezpecnost.md`, v kartě nech jen oblast a závažnost. Na vážný nález upozorni hned.
 
 ## Analýza jedné aplikace
+
+Hloubku máš domluvenou podle oddílu [Nejdřív se zeptej na hloubku](#nejdřív-se-zeptej-na-hloubku). U základní analýzy kroky 4 a 5 zkrať na to, co potřebuje oddíl 1 karty.
 
 ### 1. Klon a otisk
 
@@ -148,6 +168,8 @@ Dokumenty se předkládají vedení nebo auditu, proto jsou formální:
 
 ## Portfolio aplikací
 
+Hloubku máš domluvenou podle oddílu [Nejdřív se zeptej na hloubku](#nejdřív-se-zeptej-na-hloubku).
+
 1. **Posbírej data.** Bez `gh` použij `--seznam` nebo `--slozka`. Opakovaný běh ručně vyplněné sloupce zachová.
 
    ```bash
@@ -156,7 +178,7 @@ Dokumenty se předkládají vedení nebo auditu, proto jsou formální:
 
 2. **Srovnej repozitáře s aplikacemi.** Jedna aplikace bývá ve třech repozitářích a jeden repozitář mívá tři aplikace. U kopií analyzuj jednu a u druhé jen rozdíly.
 3. **Urči pořadí s uživatelem.** Využívání ani důležitost z kódu nepoznáš, nech si je vyplnit.
-4. **Zkrácené karty.** Ke každé aplikaci otisk, karta po oddíl 1 a 14 hlavních otázek. Úplnou kartu jen u těch, na kterých záleží.
+4. **Karty podle domluvené hloubky.** U přehledu tento krok vynech, u základních karet udělej ke každé aplikaci základní analýzu, u kombinovaného portfolia k vybraným podrobnější.
 5. **Vazby.** Hledej napříč klony jména serverů, databází, tabulek a front (`references/github.md`).
 6. **Sepiš `reverz/portfolio.md`** podle `<skill>/assets/portfolio.md`.
 
