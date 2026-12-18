@@ -105,3 +105,9 @@ Skripty jdou použít i samostatně, každý vypíše nápovědu s `--help`:
 | `architektura.py` | nasaditelné části, moduly a závislosti |
 | `otazky.py` | stopy k technologickým otázkám, stav odpovědí, se `--souhrn` srovnání aplikací a dotazník |
 | `over_dukazy.py` | kontrola, že odkazy v hotových dokumentech vedou tam, kam mají |
+
+## Licence
+
+Skill je zdarma pod [licencí MIT](LICENSE): smíš ho používat, upravovat i šířit, i komerčně, jen zachovej uvedení autora a text licence.
+
+Pokud ti skill ušetřil práci a chceš autora podpořit, můžeš si ho koupit na [Agensi](https://www.agensi.io/skills/reverz-skills).
