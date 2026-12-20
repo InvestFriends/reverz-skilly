@@ -6,6 +6,7 @@ Jen standardní knihovna. Nic tu nespouští kód z rozebíraného repozitáře:
 from __future__ import annotations
 
 import bisect
+import csv
 import os
 import re
 import subprocess
@@ -179,6 +180,54 @@ TESTY = re.compile(
     r"(?:Test|Tests|TestCase|IT)\.(?:java|cs|vb|php|kt)$|(?:[._]test|[._]spec)\.(?:js|jsx|ts|tsx|py|rb|go)$|"
     r"(?:^|/)test_[^/]+\.py$|\.Tests?/",
 )
+# Jméno třídy zakončené na Test ještě test neznamená: EMailTest bývá proces, QualityTest číselník zkoušek, AmtInWords_IT
+# italština. Mimo složky s testy proto o takovém souboru rozhoduje obsah: skutečný test se hlásí k testovacímu rámci.
+TESTY_SLOZKA = re.compile(r"(?:^|/)(?:test|tests|spec|specs|__tests__|src/(?:test|it))/|\.Tests?/")
+TESTY_JMENO_TRIDY = re.compile(r"(?:Test|Tests|TestCase|IT)\.(?:java|cs|vb|php|kt)$")
+ZNAMKY_TESTU = re.compile(
+    r"org\.junit|junit\.framework|org\.testng|org\.mockito|org\.assertj|org\.hamcrest|@Test\b|@ParameterizedTest\b|@RunWith\b|@ExtendWith\b|"
+    r"NUnit\.Framework|\bXunit\b|Microsoft\.VisualStudio\.TestTools|[\[<](?:Test|TestMethod|TestFixture|TestClass|Fact|Theory)\b|"
+    r"PHPUnit|extends\s+\\?(?:\w+\\)*\w*TestCase\b|kotlin\.test|io\.kotest")
+
+
+def test_jen_jmenem(cesta: str) -> bool:
+    """Soubor, který na test vypadá jen jménem třídy a neleží ve složce s testy."""
+    return TESTY_JMENO_TRIDY.search(cesta) is not None and TESTY_SLOZKA.search(cesta) is None
+
+
+def je_test(cesta: str, text: str | None = None) -> bool:
+    """Test podle cesty; kde o tom svědčí jen jméno třídy, rozhodne obsah souboru, pokud ho volající má."""
+    if not TESTY.search(cesta):
+        return False
+    if text is None or not test_jen_jmenem(cesta):
+        return True
+    return ZNAMKY_TESTU.search(text) is not None
+
+
+# Knihovna přibalená pod vlastním jménem (billboard.js, d3.v6.js, pdf.mjs) se podle cesty nepozná, podle začátku souboru ano:
+# poznámka určená k zachování (/*!), licence volného softwaru, adresa projektu s verzí nebo obal pro více způsobů načtení.
+# Vlastní kód firmy takovou hlavičku skoro nikdy nemá; co se takhle vyřadilo, vypisuje otisk, aby se to dalo zkontrolovat.
+SKRIPTY_PROHLIZECE = {".js", ".mjs", ".cjs"}
+CIZI_HLAVICKA = re.compile(
+    r"@licen[sc]e\b|@licstart\b|@preserve\b|"
+    r"/\*![\s\S]{0,400}?(?:\bv?\d+\.\d+(?:\.\d+)*\b|copyright|\(c\)|licen[sc]e)|"
+    r"(?:released|licensed|distributed)\s+under\s+(?:the\s+)?(?:MIT|BSD|Apache|ISC|MPL|LGPL)\b|"
+    r"\b(?:MIT|BSD|Apache|ISC)\s+licen[sc]e\b|"
+    r"\A\s*(?://|/\*+)\s*https?://\S+\s+v?\d+\.\d+|"
+    r"created by the \w+ downloader|"
+    r"typeof\s+exports\s*={2,3}\s*[\"']object[\"']\s*&&\s*typeof\s+module\s*!={1,2}|[\"']object[\"']\s*={2,3}\s*typeof\s+exports\s*&&|"
+    r"typeof\s+define\s*={2,3}\s*[\"']function[\"']\s*&&\s*define\.amd|[\"']function[\"']\s*={2,3}\s*typeof\s+define\s*&&\s*define\.amd",
+    re.I,
+)
+# Složka mezi skripty webu, která má vlastní soubor s licencí, je stažená knihovna (js/pdf.js/LICENSE).
+JMENA_LICENCI = {"LICENSE", "LICENSE.txt", "LICENSE.md", "LICENCE", "LICENCE.txt", "LICENCE.md", "COPYING", "COPYING.txt"}
+SLOZKY_SKRIPTU = {"js", "javascript", "scripts", "lib", "libs", "static", "assets", "plugins", "ext", "external", "extern", "contrib"}
+KOD_PROHLIZECE = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".vue", ".coffee", ".as", ".mxml", ".xsl", ".xslt"}
+
+# Skripty, které databázi postupně mění. Nejsou to části aplikace: stejný objekt v nich bývá definovaný mnohokrát a platí
+# poslední provedená definice.
+MIGRACE = re.compile(r"(?:^|/)(?:migrations?|migration[-_][\w\-]+|migrace|upgrades?|updates?|patch(?:es)?|changelogs?|liquibase|flyway|db/migrate|deltas?)/|"
+                     r"(?:^|/)V\d+(?:[._]\d+)*__[^/]+\.sql$", re.I)
 
 # ---------------------------------------------------------------- poznání technologií z názvů souborů
 
@@ -187,7 +236,7 @@ ZNAKY = [
     ("Java web (web.xml)", r"web-inf/web\.xml$"), ("JSP", r"\.jspx?$"), ("Struts 1", r"struts-config[^/]*\.xml$"),
     ("Struts 2", r"(?:^|/)struts\.xml$"), ("JSF", r"faces-config\.xml$"), ("EJB", r"ejb-jar\.xml$"),
     ("Hibernate (XML)", r"\.hbm\.xml$"), ("Spring (XML)", r"(?:applicationcontext|-servlet|spring)[^/]*\.xml$"),
-    ("GWT", r"\.gwt\.xml$"), ("JasperReports", r"\.jrxml$"), ("Drools", r"\.drl$"), ("Axis", r"\.wsdd$"),
+    ("GWT", r"\.gwt\.xml$"), ("OSGi (Eclipse)", r"\.target$|(?:^|/)osgi-inf/|(?:^|/)(?:plugin|feature)\.xml$"), ("JasperReports", r"\.jrxml$"), ("Drools", r"\.drl$"), ("Axis", r"\.wsdd$"),
     (".NET", r"\.(?:csproj|vbproj|sln)$"), ("WebForms", r"\.aspx$"), ("ASP.NET MVC/Razor", r"\.(?:cshtml|vbhtml)$"),
     ("WCF", r"\.svc$"), ("ASMX", r"\.asmx$"), ("WPF/XAML", r"\.xaml$"), ("Entity Framework (edmx)", r"\.edmx$"),
     ("LINQ to SQL", r"\.dbml$"), ("SSIS", r"\.dtsx$"), ("SSRS", r"\.rdlc?$"), ("Crystal Reports", r"\.rpt$"),
@@ -216,8 +265,46 @@ def pripona(cesta: str) -> str:
     return "." + jmeno.rsplit(".", 1)[1].lower() if "." in jmeno[1:] else ""
 
 
-def je_cizi(cesta: str) -> bool:
-    return bool(CIZI_SLOZKY.search(cesta) or CIZI_SOUBORY.search(cesta))
+def cizi_prefixy(cesty) -> tuple[str, ...]:
+    """Začátky cest složek se staženými knihovnami, které prozradil vlastní soubor s licencí.
+    Složka, ve které je i kód pro server (PHP, Java, C#…), se nebere: to bývá vlastní modul aplikace s přiloženou licencí."""
+    cesty = list(cesty)
+    kandidati = set()
+    for c in cesty:
+        slozka, _, jmeno = c.rpartition("/")
+        if slozka and jmeno in JMENA_LICENCI and any(x in SLOZKY_SKRIPTU for x in slozka.lower().split("/")[:-1]):
+            kandidati.add(slozka)
+    if not kandidati:
+        return ()
+    se_serverovym_kodem = set()
+    for c in cesty:
+        ext = pripona(c)
+        if ext in KOD and ext not in KOD_PROHLIZECE:
+            slozka = c.rpartition("/")[0]
+            while slozka and slozka not in se_serverovym_kodem:
+                se_serverovym_kodem.add(slozka)
+                slozka = slozka.rpartition("/")[0]
+    return tuple(sorted(k + "/" for k in kandidati - se_serverovym_kodem))
+
+
+def je_cizi(cesta: str, prefixy: tuple[str, ...] = ()) -> bool:
+    """Cizí knihovna podle cesty; `prefixy` jsou složky z cizi_prefixy()."""
+    return bool(CIZI_SLOZKY.search(cesta) or CIZI_SOUBORY.search(cesta) or (prefixy and cesta.startswith(prefixy)))
+
+
+def ma_cizi_hlavicku(cesta: str, text: str) -> bool:
+    """Skript pro prohlížeč, který se hlavičkou hlásí jako hotová knihovna (viz CIZI_HLAVICKA)."""
+    return pripona(cesta) in SKRIPTY_PROHLIZECE and CIZI_HLAVICKA.search(text[:800]) is not None
+
+
+ZDROJOVE_SLOZKY = {"src", "source", "sources", "java", "main", "app", "lib", "classes", "webapp", "web-inf", "kotlin", "scala", "php", "python", "code"}
+
+
+def je_dokumentace(cesta: str) -> bool:
+    """Soubor ve složce s dokumentací. Složka doc uvnitř zdrojového stromu je ale balík s kódem (src/…/acct/doc jsou
+    účetní doklady, ne příručka), a ten se přeskočit nesmí."""
+    m = SLOZKY_DOKUMENTACE.search(cesta)
+    return bool(m) and not any(cast in ZDROJOVE_SLOZKY for cast in cesta[:m.start()].lower().split("/"))
 
 
 def je_generovany(cesta: str) -> bool:
@@ -307,25 +394,42 @@ class Radky:
 
 _SLOVO = (r"(?:password|passwd|passphrase|pwd|heslo|secret|api[_\-.]?key|access[_\-.]?key|"
           r"(?:auth|access|api|bearer|refresh|oauth|client|user)[_\-.]?token)")
+
+
+def _nektere(*slova):
+    return lambda n: any(s in n for s in slova)
+
+
+# Třetí položka je síto: dostane text malými písmeny a řekne, jestli vzor vůbec může sedět. Nález nemění, jen šetří čas.
+# Vzory s volným začátkem jinak zkoušejí každý znak každého souboru a na velkém repozitáři to dělá minuty.
+_ADRESA_S_HESLEM = re.compile(r"://[^\s/@]{4,165}@")
+_HESLO_ROVNA_SE = re.compile(r"(?:password|pwd)\s*=")
+_SLOVA_HESLA = ("password", "passwd", "passphrase", "pwd", "heslo", "secret", "key", "token")
 TAJNE_VSUDE = [
-    ("soukromý klíč", re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY")),
-    ("klíč AWS", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
-    ("token GitHub", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,})\b")),
-    ("token Slack", re.compile(r"\bxox[abprs]-[A-Za-z0-9\-]{10,}")),
-    ("klíč Google", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b")),
-    ("přihlášení v adrese", re.compile(r"\b[a-z][a-z0-9+.\-]{1,15}://[^\s/:@\"'<>]{1,80}:(?P<h>[^\s/@\"'<>]{3,80})@", re.I)),
+    ("soukromý klíč", re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY"), _nektere("-----begin")),
+    ("klíč AWS", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), _nektere("akia", "asia")),
+    ("token GitHub", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,})\b"),
+     _nektere("ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_")),
+    ("token Slack", re.compile(r"\bxox[abprs]-[A-Za-z0-9\-]{10,}"), _nektere("xoxa-", "xoxb-", "xoxp-", "xoxr-", "xoxs-")),
+    ("klíč Google", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b"), _nektere("aiza")),
+    ("přihlášení v adrese", re.compile(r"\b[a-z][a-z0-9+.\-]{1,15}://[^\s/:@\"'<>]{1,80}:(?P<h>[^\s/@\"'<>]{3,80})@", re.I),
+     lambda n: "://" in n and "@" in n and _ADRESA_S_HESLEM.search(n) is not None),
     ("heslo v připojení k databázi", re.compile(
         r"(?:data source|server|user id|uid|initial catalog|database|dsn)\s*=[^\n\"']{0,300}?"
-        r"\b(?:password|pwd)\s*=\s*(?P<h>[^;\"'\s<>]{2,})", re.I)),
+        r"\b(?:password|pwd)\s*=\s*(?P<h>[^;\"'\s<>]{2,})", re.I),
+     lambda n: ("password" in n or "pwd" in n) and _HESLO_ROVNA_SE.search(n) is not None),
     ("heslo v XML", re.compile(
-        r"\b(?:name|key|property)\s*=\s*\"[^\"]{0,80}" + _SLOVO + r"[^\"]{0,20}\"\s+value\s*=\s*\"(?P<h>[^\"]{3,})\"", re.I)),
-    ("heslo v XML", re.compile(r"\b(?:password|passwd|pwd)\s*=\s*\"(?P<h>[^\"]{3,})\"", re.I)),
-    ("heslo v XML", re.compile(r"<[\w:.\-]{0,40}(?:password|passwd|pwd|heslo|secret)>(?P<h>[^<\s]{3,})</", re.I)),
-    ("heslo v JCL", re.compile(r"^//.*\bPASSWORD=\(?(?P<h>[\w$#@]{3,8})", re.I | re.M)),
+        r"\b(?:name|key|property)\s*=\s*\"[^\"]{0,80}" + _SLOVO + r"[^\"]{0,20}\"\s+value\s*=\s*\"(?P<h>[^\"]{3,})\"", re.I),
+     lambda n: "value" in n and any(s in n for s in _SLOVA_HESLA)),
+    ("heslo v XML", re.compile(r"\b(?:password|passwd|pwd)\s*=\s*\"(?P<h>[^\"]{3,})\"", re.I), _nektere("password", "passwd", "pwd")),
+    ("heslo v XML", re.compile(r"<[\w:.\-]{0,40}(?:password|passwd|pwd|heslo|secret)>(?P<h>[^<\s]{3,})</", re.I),
+     _nektere("password>", "passwd>", "pwd>", "heslo>", "secret>")),
+    ("heslo v JCL", re.compile(r"^//.*\bPASSWORD=\(?(?P<h>[\w$#@]{3,8})", re.I | re.M), _nektere("password=")),
 ]
 TAJNE_V_KODU = ("heslo přímo v kódu", re.compile(
     r"\b[\w.\-]{0,40}" + _SLOVO + r"\w{0,12}[\"']?\s*(?:=>|:=|=|:)\s*[\"'](?P<h>[^\"'\s]{4,})[\"']", re.I))
 SLOVO_HESLA = re.compile(_SLOVO, re.I)
+_SLOVO_HESLA_MALE = re.compile(_SLOVO)  # na text převedený na malá písmena, bez re.I je několikrát rychlejší
 TAJNE_V_NASTAVENI = ("heslo v nastavení", re.compile(
     r"^[ \t]*[\w.\-]{0,60}" + _SLOVO + r"[\w.\-]{0,20}[ \t]*[=:][ \t]*[\"']?(?P<h>[^\"'\s#;,<>]{3,})", re.I | re.M))
 ZASTUPNE = re.compile(
@@ -383,10 +487,14 @@ def muze_sedet(vzor_predpony: tuple[str, ...] | None, nizky_text: str) -> bool:
     return vzor_predpony is None or any(p in nizky_text for p in vzor_predpony)
 
 
-def najdi_tajne(text: str, ext: str) -> list[tuple[int, str]]:
-    """[(řádek, druh)]. Samotnou hodnotu nevrací nikdy, aby nemohla protéct do výstupu."""
-    vzory = list(TAJNE_VSUDE)
-    slovo = SLOVO_HESLA.search(text) is not None  # rychlé síto, dlouhé vzory níž se zbytečně pouští na každé slovo
+def najdi_tajne(text: str, ext: str, nizky: str | None = None) -> list[tuple[int, str]]:
+    """[(řádek, druh)]. Samotnou hodnotu nevrací nikdy, aby nemohla protéct do výstupu.
+    `nizky` je text malými písmeny, pokud ho volající už má; jinak se spočítá tady."""
+    if nizky is None:
+        nizky = text.lower()
+    vzory = [(druh, vzor) for druh, vzor, sito in TAJNE_VSUDE if sito(nizky)]
+    # rychlé síto, dlouhé vzory níž se jinak zbytečně pouští na každé slovo
+    slovo = any(s in nizky for s in _SLOVA_HESLA) and _SLOVO_HESLA_MALE.search(nizky) is not None
     if slovo and (ext in NASTAVENI or ext in ("", ".sh", ".ksh", ".bat", ".cmd")):
         vzory.append(TAJNE_V_NASTAVENI)
     if slovo and ext in KOD:
@@ -426,3 +534,95 @@ def je_vecna_zmena(autor: str, zprava: str) -> bool:
     Datum posledního commitu u starých repozitářů často patří robotovi; o životě aplikace neříká nic.
     """
     return not (BOT.search(autor or "") or STROJOVA_ZPRAVA.search(zprava or ""))
+
+
+# ---------------------------------------------------------------- seznam vstupních bodů (vstupni-body.csv)
+
+SLOUPCE_VSTUPU = ["id", "typ", "nazev", "soubor", "radek", "poznamka", "stav", "oblast"]
+STAVY = ("nečteno", "přečteno", "zběžně", "vynecháno", "mrtvé")
+STAVY_S_DUVODEM = ("vynecháno", "mrtvé")
+_STAV_BEZ_HACKU = {bez_diakritiky(s): s for s in STAVY}
+
+
+def rozloz_stav(stav: str | None) -> tuple[str, str]:
+    """„vynecháno: kopie“ -> („vynecháno“, „kopie“). Prázdný stav je „nečteno“; neznámý vrátí („“, původní text).
+    Snese zápis bez háčků a s velkým písmenem, v tabulkovém editoru se to stává."""
+    text = (stav or "").strip()
+    if not text:
+        return "nečteno", ""
+    zaklad, _, duvod = text.partition(":")
+    znamy = _STAV_BEZ_HACKU.get(bez_diakritiky(zaklad.strip().lower()), "")
+    return (znamy, duvod.strip()) if znamy else ("", text)
+
+
+def chyba_stavu(stav: str | None) -> str:
+    """Prázdný text, když je stav v pořádku; jinak co je na něm špatně."""
+    zaklad, duvod = rozloz_stav(stav)
+    if not zaklad:
+        return f"neznámý stav „{duvod}“ (povolené: přečteno, zběžně, vynecháno: důvod, mrtvé: důvod, nečteno)"
+    if zaklad in STAVY_S_DUVODEM and len(duvod) < 3:
+        return f"stav „{zaklad}“ nemá důvod (piš „{zaklad}: proč“)"
+    return ""
+
+
+def cislo_bodu(oznaceni: str) -> int:
+    m = re.match(r"V-(\d+)$", (oznaceni or "").strip())
+    return int(m.group(1)) if m else 0
+
+
+def dopln_cisla(radky: list[dict]) -> int:
+    """Řádkům připsaným ručně bez čísla dá další volné V-xxx. Vrátí, kolika."""
+    nejvyssi, doplneno = max([cislo_bodu(r["id"]) for r in radky] + [0]), 0
+    for r in radky:
+        if not cislo_bodu(r["id"]):
+            nejvyssi, doplneno = nejvyssi + 1, doplneno + 1
+            r["id"] = f"V-{nejvyssi:03d}"
+    return doplneno
+
+
+def nacti_vstupy(cesta: str) -> list[dict]:
+    """Řádky vstupni-body.csv jako slovníky. Starším souborům sloupec oblast chybí, doplní se prázdný;
+    sloupce, které si někdo přidal navíc, zůstanou."""
+    if not os.path.exists(cesta):
+        return []
+    with open(cesta, encoding="utf-8-sig", newline="") as f:
+        surove = list(csv.DictReader(f, delimiter=";"))
+    radky = []
+    for r in surove:
+        r = {k: (v or "").strip() for k, v in r.items() if isinstance(k, str) and isinstance(v, (str, type(None)))}
+        if any(r.values()):
+            radky.append({**{s: "" for s in SLOUPCE_VSTUPU}, **r})
+    return radky
+
+
+def zapis_vstupy(cesta: str, radky: list[dict]) -> None:
+    os.makedirs(os.path.dirname(os.path.abspath(cesta)), exist_ok=True)
+    navic = list(dict.fromkeys(k for r in radky for k in r if k not in SLOUPCE_VSTUPU))
+    with open(cesta, "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f, delimiter=";")
+        w.writerow(SLOUPCE_VSTUPU + navic)
+        for r in radky:
+            w.writerow([r.get(s, "") for s in SLOUPCE_VSTUPU + navic])
+
+
+def pokryti(radky: list[dict]) -> dict:
+    """Počty stavů a věta o pokrytí, která patří na začátek každého předání."""
+    pocty = {s: 0 for s in STAVY}
+    pocty["neznámý stav"] = 0
+    bez_duvodu = {s: 0 for s in STAVY_S_DUVODEM}
+    for r in radky:
+        zaklad, duvod = rozloz_stav(r.get("stav"))
+        pocty[zaklad or "neznámý stav"] += 1
+        if zaklad in STAVY_S_DUVODEM and len(duvod) < 3:
+            bez_duvodu[zaklad] += 1
+    celkem = len(radky)
+    casti = [f"{pocty['přečteno']} z {celkem} vstupních bodů přečteno celé"]
+    for pocet, popis in ((pocty["zběžně"], "zběžně"), (pocty["vynecháno"] - bez_duvodu["vynecháno"], "vynecháno s důvodem"), (pocty["mrtvé"] - bez_duvodu["mrtvé"], "mrtvých")):
+        if pocet:
+            casti.append(f"{pocet} {popis}")
+    casti.append(f"{pocty['nečteno']} nečteno")
+    if sum(bez_duvodu.values()):
+        casti.append(f"{sum(bez_duvodu.values())} vynecháno nebo označeno za mrtvé bez důvodu")
+    if pocty["neznámý stav"]:
+        casti.append(f"{pocty['neznámý stav']} s neplatným stavem")
+    return {"celkem": celkem, "pocty": pocty, "veta": ", ".join(casti) + "."}

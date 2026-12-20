@@ -38,6 +38,7 @@ PB = {".srw", ".sru", ".srd", ".sra", ".srm", ".srf", ".srs"}
 SQL = {".sql", ".ddl", ".pks", ".pkb", ".pck", ".pls", ".plb", ".prc", ".fnc", ".trg"}
 POHLEDY = WEB_JAVA | {".aspx", ".ascx", ".master", ".cshtml", ".vbhtml", ".phtml", ".latte", ".tpl", ".twig", ".html", ".htm", ".gsp", ".erb", ".bms", ".dfm", ".xaml"}
 SLOVA = re.compile(r"[A-Za-z_]\w*")
+RETEZEC = re.compile(r"\"[^\"\n]{5,}\"|'[^'\n]{5,}'")
 
 # ---------------------------------------------------------------- co soubor nabízí a na co odkazuje
 
@@ -133,7 +134,9 @@ def nabidka(k: Kod, cesta: str, ext: str, t: str, koreny_vb: dict[str, str]) -> 
                 k.jmena["vb6"][j.lower()].append(cesta)
     elif ext in PB:
         k.jmena["pb"][jmeno.lower()].append(cesta)
-    if ext in SQL:
+    # Migrační skripty do rejstříku databázových objektů nepatří: stejný objekt definují mnohokrát a nejsou částí aplikace.
+    # Vazba „kód → migrační skript“ by tvrdila závislost na složce, která se jednou provede a víc se na ni nesáhne.
+    if ext in SQL and not sp.MIGRACE.search(cesta) and "create" in t.lower():
         for j in re.findall(r"\bCREATE\s+(?:OR\s+(?:REPLACE|ALTER)\s+)?(?:(?:NON)?EDITIONABLE\s+)?(?:PROCEDURE|PROC|FUNCTION|PACKAGE(?:\s+BODY)?|VIEW|TRIGGER)\s+"
                             r"(?:[\[\"`]?\w+[\]\"`]?\.)?[\[\"`]?(\w+)", t, re.I):
             if len(j) >= 5 and cesta not in k.jmena["db"][j.lower()]:
@@ -244,8 +247,13 @@ def odkazy(k: Kod, cesta: str, ext: str, t: str) -> None:
             for j in set(SLOVA.findall(cisty)):
                 k.vazba_jmenem(cesta, k.pohledy.get(f"{kontroler}/{j}".lower(), []))
     db = k.jmena.get("db")
-    if db:  # kód volá proceduru nebo balík, který je v repozitáři taky
-        for j in {x.lower() for x in SLOVA.findall(t) if len(x) >= 5} & db.keys():
+    # Kód volá proceduru nebo balík, který je v repozitáři taky. Migrační skript se jako zdroj vazby nepočítá: zmiňuje
+    # objekty, které mění, a ze dvou složek skriptů by vznikla zdánlivá kruhová závislost.
+    if db and not sp.MIGRACE.search(cesta):
+        # mimo SQL se jméno objektu počítá jen uvnitř textového řetězce: dotaz v kódu je vždycky řetězec, kdežto volné
+        # slovo bývá shoda jmen (metoda charAt a funkce charat)
+        kde = t if ext in SQL else " ".join(RETEZEC.findall(t))
+        for j in {x.lower() for x in SLOVA.findall(kde) if len(x) >= 5} & db.keys():
             if len(db[j]) <= 3 and cesta not in db[j]:
                 k.vazba(cesta, db[j][-1])
 
@@ -324,6 +332,13 @@ def rozdel(soubory: dict[str, float], cil: int, projekty: set[str]) -> dict[str,
                 prime[c] = v
         # drobné složky zůstanou pohromadě, ať se největší část nerozpadne na desítky střípků
         velke = {s: o for s, o in deti.items() if sum(o.values()) >= 2 or vic_projektu(s) or s in projekty}
+        if len(casti) + len(velke) > cil * 2.5:
+            # Desítky modulů vedle sebe (OSGi, Maven): samostatně zůstanou ty největší, zbytek dohromady pod společnou složkou.
+            # Dřív se v tomhle případě nedělilo vůbec a celá aplikace skončila jako jediný modul.
+            misto = cil * 2 - len(casti)
+            if misto >= 2:
+                for s in sorted(velke, key=lambda s: (-sum(velke[s].values()), s))[misto:]:
+                    del velke[s]
         if not velke or len(velke) == len(deti) == 1 and not prime or len(casti) + len(velke) > cil * 2.5:
             hotove.add(slozka)
             continue
@@ -380,6 +395,27 @@ DOTYKA_SE = [(n, re.compile(v, re.I if i else 0)) for n, i, v in [
     ("tisk a export", 1, r"lowagie|itextpdf|iTextSharp|CrystalDecisions|JasperFill|ReportViewer|\bT?FPDF\b|TCPDF|apache\.poi|Excel\.Application|PrintDocument|Interop\.Excel|PHPExcel"),
     ("mezipaměť", 1, r"@Cacheable|HttpRuntime\.Cache|MemoryCache|ehcache|memcache|OutputCache|<cache\b"),
 ]]
+# Síta k DOTYKA_SE: funkce nad textem malými písmeny, která řekne, jestli vzor vůbec může sedět. Bez nich stál tenhle
+# krok na velkém repozitáři víc než všechno ostatní dohromady.
+def _nektere(*slova):
+    return lambda n: any(s in n for s in slova)
+
+
+SITA_DOTYKU = {
+    "databáze": _nektere("java.sql", "jdbctemplate", "sqlsession", "entitymanager", "sessionfactory", "dbcontext", "sqlconnection", "sqlcommand", "oraclecommand",
+                         "oledb", "odbcconnection", "adodb.", "mysql", "pdo", "pg_query", "oci_", "dibi", "exec", "cbltdli", "tadoquery", "tquery", "sqlca",
+                         "@mapper", "<mapper", "@select(", "@insert(", "@update(", "@repository", "psycopg2", "cx_oracle", "sqlite3", "select"),
+    "soubory": lambda n: any(s in n for s in ("fileinputstream", "fileoutputstream", "filewriter", "file.", "streamwriter", "streamreader", "fopen(", "file_put_contents",
+                                              "filesystemobject", "ftpclient", "sftpclient", "utl_file", "assignfile"))
+    or ("open" in n and ("input" in n or "output" in n or "append" in n)) or ("select" in n and "assign" in n),
+    "e-mail": _nektere("mail", "smtp", "cdo.message"),
+    "přihlášení a hesla": _nektere("formsauthentication", "[authorize", "@secured", "@preauthorize", "@rolesallowed", "isuserinrole", "isinrole", "httpcontext.",
+                                   "directoryentry", "ldap_", "getremoteuser", "securitycontextholder", "signon", "sign-on", "password"),
+    "tisk a export": _nektere("lowagie", "itextpdf", "itextsharp", "crystaldecisions", "jasperfill", "reportviewer", "fpdf", "tcpdf", "apache.poi", "excel.application",
+                              "printdocument", "interop.excel", "phpexcel"),
+}
+DOTYKY_V_SQL = {"e-mail", "soubory", "plánování", "transakce"}  # co má smysl hledat v souboru SQL; databáze se ho týká vždycky
+
 VRSTVY = [
     ("vstup", r"(?:^|[/._\-])(?:web|www|ui|gui|controllers?|actions?|servlets?|views?|pages?|jsp|rest|api|forms?|presenters?|webforms|portal|screens?|bms|front|client|app_?code|templates?)(?:$|[/._\-])|WebForms|WinForms|\.Web$|\.UI$"),
     ("data", r"(?:^|[/._\-])(?:dao|dal|repositor(?:y|ies)|mappers?|persistence|data|db|database|sql|jdbc|orm|dcl|ddl|migrations?|infrastructure)(?:$|[/._\-])|\.Data$|\.DAL$"),
@@ -536,16 +572,19 @@ def kruhy(vazby: dict[str, set[str]]) -> list[list[str]]:
 
 def rozbor(koren: str, jen: str, cil: int, vstupni_body: list | None = None) -> dict:
     cesty = sp.seznam_souboru(koren, jen)
-    vsechny = [c for c in cesty if not sp.je_cizi(c)]
+    cizi_slozky = sp.cizi_prefixy(cesty)
+    vsechny = [c for c in cesty if not sp.je_cizi(c, cizi_slozky)]
     kodove = [c for c in vsechny if (sp.pripona(c) in sp.KOD or sp.pripona(c) in POHLEDY or sp.pripona(c) == ".inc") and not sp.je_generovany(c)
-              and not sp.SLOZKY_DOKUMENTACE.search(c) and sp.pripona(c) not in (".sh", ".bat", ".cmd", ".ps1", ".ksh")]
-    testy = [c for c in kodove if sp.TESTY.search(c)]
-    kodove = [c for c in kodove if not sp.TESTY.search(c)]
+              and not sp.je_dokumentace(c) and sp.pripona(c) not in (".sh", ".bat", ".cmd", ".ps1", ".ksh")]
+    # soubor, který na test vypadá jen jménem třídy (EMailTest.java), se posoudí podle obsahu
+    testy = {c for c in kodove if sp.TESTY.search(c) and (not sp.test_jen_jmenem(c) or sp.je_test(c, sp.precti(os.path.join(koren, c))[0] or ""))}
+    kodove = [c for c in kodove if c not in testy]
+    testy = sorted(testy)
 
     texty, radku = {}, {}
     for c in kodove:
         t = sp.precti(os.path.join(koren, c))[0]
-        if t is not None and not sp.GENEROVANA_HLAVICKA.search(t[:1500]):
+        if t is not None and not sp.GENEROVANA_HLAVICKA.search(t[:1500]) and not sp.ma_cizi_hlavicku(c, t):
             texty[c] = sp.cisty_cobol(t) if sp.pripona(c) in COBOL | {".cpy"} else t
             radku[c] = sum(1 for r in t.splitlines() if r.strip())
     koreny_vb = {}
@@ -597,12 +636,19 @@ def rozbor(koren: str, jen: str, cil: int, vstupni_body: list | None = None) -> 
         if b[2] in modul_souboru:
             vstupu[b[2]] += 1
     popis = {}
-    sita = [sp.predpony(v) for _, v in DOTYKA_SE]
+    sita = []
+    for nazev, vzor in DOTYKA_SE:
+        zacatky = sp.predpony(vzor)
+        sita.append(SITA_DOTYKU.get(nazev) or (lambda n, z=zacatky: sp.muze_sedet(z, n)))
     zasahy: dict[str, set] = {}  # soubor -> čeho se dotýká; každý text se čte jednou, ne jednou za každý vzor
+
     def zasah(c: str, t: str) -> set:
         if c not in zasahy:
             nizky = t.lower()
-            zasahy[c] = {n for (n, v), s in zip(DOTYKA_SE, sita) if sp.muze_sedet(s, nizky) and v.search(t)}
+            if sp.pripona(c) in SQL:
+                zasahy[c] = {"databáze"} | {n for (n, v), s in zip(DOTYKA_SE, sita) if n in DOTYKY_V_SQL and s(nizky) and v.search(t)}
+            else:
+                zasahy[c] = {n for (n, v), s in zip(DOTYKA_SE, sita) if s(nizky) and v.search(t)}
         return zasahy[c]
     for m, soubory in moduly.items():
         dotyky = {}
@@ -611,7 +657,8 @@ def rozbor(koren: str, jen: str, cil: int, vstupni_body: list | None = None) -> 
             if kde:
                 prvni = kde[0]
                 obsah = texty.get(prvni) or dict(xml_modulu[m])[prvni]
-                dotyky[nazev] = {"souboru": len(kde), "poprve": f"{prvni}:{sp.Radky(obsah).cislo(vzor.search(obsah).start())}", "soubory": kde[:30]}
+                misto = vzor.search(obsah)  # u souboru SQL se databáze nehledá vzorem, místo proto být nemusí
+                dotyky[nazev] = {"souboru": len(kde), "poprve": f"{prvni}:{sp.Radky(obsah).cislo(misto.start()) if misto else 1}", "soubory": kde[:30]}
         pohledu = sum(1 for c in soubory if sp.pripona(c) in POHLEDY)
         vrstva, proc = odhadni_vrstvu(m, pohledu, sum(1 for c in soubory if vstupu[c]), dotyky.get("databáze", {}).get("souboru", 0), len(soubory))
         popis[m] = {"jmeno": jmena[m], "cesta": m, "vrstva": vrstva, "proc": proc, "souboru": len(soubory), "radku": sum(radku[c] for c in soubory), "vstupu": sum(vstupu[c] for c in soubory),

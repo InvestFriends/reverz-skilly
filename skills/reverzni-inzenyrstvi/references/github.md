@@ -35,6 +35,7 @@ git clone --filter=blob:none --no-checkout https://github.com/FIRMA/APLIKACE klo
 git clone --depth 1 https://github.com/FIRMA/APLIKACE klony/APLIKACE
 ```
 
+- **Mělký klon** (`--depth 1`) nemá historii: otisk pak nezná autory, roky ani nejčastěji měněné soubory a `git log -S` nic nenajde. Když na historii záleží, dotáhni ji: `git -C klony/APLIKACE fetch --unshallow`. Je to stahování do tvého klonu, repozitář na serveru se nemění.
 - **Podmoduly** (`.gitmodules`) jsou další repozitáře; bez nich část kódu chybí. Nestahuj je naslepo, nejdřív se podívej, kam míří.
 - **Git LFS**: když otisk hlásí soubory v LFS, v klonu je jen zástupný text. `git lfs pull` je dotáhne.
 - **Kódování**: české zdrojáky bývají ve Windows-1250, starší v CP852, skripty ze SQL Serveru v UTF-16. Otisk to pozná a vypíše. Na čtení jednoho souboru: `iconv -f CP1250 -t UTF-8 soubor`.

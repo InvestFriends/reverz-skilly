@@ -29,9 +29,15 @@ SABLONA = os.path.join(SKILL, "assets", "technologie.md")
 JISTOTY = ("ověřeno", "odvozeno", "neznámé", "netýká se")
 
 
-def S(otazka, popis, vzor, pripony="", cesta="", citlive=False, velka=False):
-    """Stopa: vzor v textu. Co je v první závorce vzoru, ukáže se jako hodnota."""
-    return (otazka, popis, re.compile(vzor, re.M if velka else re.M | re.I), frozenset(pripony.split()), re.compile(cesta, re.I) if cesta else None, citlive)
+def S(otazka, popis, vzor, pripony="", cesta="", citlive=False, velka=False, nutne=""):
+    """Stopa: vzor v textu. Co je v první závorce vzoru, ukáže se jako hodnota.
+    `nutne` jsou slova malými písmeny oddělená svislítkem: když v souboru není ani jedno, vzor se nezkouší. Bez nich se síto
+    odvodí ze začátku vzoru, a když to nejde, zkouší se vzor na každém souboru, což u velkých repozitářů trvá."""
+    vzor = re.compile(vzor, re.M if velka else re.M | re.I)
+    return (otazka, popis, vzor, frozenset(pripony.split()), re.compile(cesta, re.I) if cesta else None, citlive, tuple(nutne.split("|")) if nutne else sp.predpony(vzor))
+
+
+HODNOT_NA_STOPU = 100  # víc různých hodnot jedné stopy už nikdo nepřečte; dál se u ní nehledá
 
 
 KOD_NET, KOD_JAVA = ".cs .vb", ".java .kt .groovy .scala .jsp"
@@ -39,7 +45,7 @@ STRANKY = ".html .htm .jsp .jspf .aspx .ascx .master .cshtml .vbhtml .php .phtml
 DATA = ".sql .ddl .pks .pkb .trg .cpy .dcl .java .cs .vb .php .xml .prisma"
 STOPY = [
     S("T-03", "počet instancí", r"^\s*replicas:\s*(\d+)", ".yml .yaml"), S("T-03", "počítá s více servery", r"<distributable\s*/?>|\bloadBalancer|\bsticky\b", ".xml .config .yml .yaml .conf"),
-    S("T-04", "pevná cesta na disku", r"(?<![\w/])([A-Za-z]:(?:\\\\?|/(?!/))(?:[\w .\-$]+(?:\\\\?|/)?){1,3})", ".java .cs .vb .php .asp .config .properties .ini .xml .bas .frm .cls .pas .bat .cmd .ps1 .yml"),
+    S("T-04", "pevná cesta na disku", r"(?<![\w/])([A-Za-z]:(?:\\\\?|/(?!/))(?:[\w .\-$]+(?:\\\\?|/)?){1,3})", ".java .cs .vb .php .asp .config .properties .ini .xml .bas .frm .cls .pas .bat .cmd .ps1 .yml", nutne=":\\|:/"),
     S("T-04", "pevná cesta na serveru", r"[\"'=>]\s*(/(?:opt|home|data|var|u\d\d|srv|export|mnt)/[\w./\-]{3,60})", ".java .php .properties .xml .sh .ksh .py .pl .yml .conf .ini"),
     S("T-04", "registry Windows", r"\bRegistry\.(?:LocalMachine|CurrentUser|GetValue)|HKEY_|RegOpenKey|\bGetSetting\(", ".cs .vb .bas .frm .cls .pas .cpp"),
     S("T-04", "volá knihovnu systému nebo COM", r"\[DllImport\(\"([^\"]+)|\bDeclare\s+(?:\w+\s+)*(?:Function|Sub)\s+\w+\s+Lib\s+\"([^\"]+)|\bCreateObject\(\s*\"([^\"]+)", ".cs .vb .bas .frm .cls .asp .vbs .php"),
@@ -55,9 +61,9 @@ STOPY = [
     S("T-13", "proměnné prostředí", r"\b(?:System\.getenv|GetEnvironmentVariable|getenv)\(\s*[\"']([\w.]+)", ".java .cs .vb .php .py .js .ts"), S("T-13", "nastavení v jiném souboru", r"configSource\s*=\s*\"([^\"]+)|<appSettings\s+file\s*=\s*\"([^\"]+)", ".config"),
     S("T-14", "změna databáze s cestou zpět", r"\bprotected\s+override\s+void\s+Down\b|<rollback>|^\s*def\s+downgrade\b", ".cs .xml .py"),
     S("T-16", "mapování objektů na tabulky", r"@Entity\b|<hibernate-mapping|:\s*DbContext\b|@MappedSuperclass|DataContext\b", ".java .cs .vb .xml .kt"), S("T-16", "ruční dotazy v kódu", r"\b(?:SqlCommand|OracleCommand|OleDbCommand|JdbcTemplate|PreparedStatement|createNativeQuery|mysqli?_query|pg_query|oci_parse|ADODB\.Recordset|TADOQuery)\b"),
-    S("T-16", "volání procedur", r"CommandType\.StoredProcedure|prepareCall\(|\{\s*call\s+|@Procedure\b|SqlMapper.*StoredProcedure"),
-    S("T-17", "mazání nebo archivace dat", r"^(?!\s*(?://|\*|#|--)).*\b((?:archiv|purge|clean_?up|promaz|retention|housekeep)\w*)", ".sql .pkb .jcl .sh .ksh .bat .ps1 .yml .properties"),
-    S("T-17", "mazání nebo archivace dat v kódu", r"\b((?:archiv|purge|cleanUp|promaz)\w*)\s*\(", ".java .cs .vb .php .py"),
+    S("T-16", "volání procedur", r"CommandType\.StoredProcedure|prepareCall\(|\{\s*call\s+|@Procedure\b|SqlMapper.*StoredProcedure", nutne="storedprocedure|preparecall|call|@procedure"),
+    S("T-17", "mazání nebo archivace dat", r"^(?!\s*(?://|\*|#|--)).*\b((?:archiv|purge|clean_?up|promaz|retention|housekeep)\w*)", ".sql .pkb .jcl .sh .ksh .bat .ps1 .yml .properties", nutne="archiv|purge|clean|promaz|retention|housekeep"),
+    S("T-17", "mazání nebo archivace dat v kódu", r"\b((?:archiv|purge|cleanUp|promaz)\w*)\s*\(", ".java .cs .vb .php .py", nutne="archiv|purge|cleanup|promaz"),
     S("T-18", "řízené změny struktury", r"\A", "", r"(?:^|/)(?:db/migration|migrations?|liquibase|flyway|changelog)/|(?:^|/)V\d+__[^/]+\.sql$|db\.changelog"), S("T-18", "ruční skripty změn", r"\A", ".sql", r"(?:^|/)[^/]*(?:update|upgrade|alter|patch|zmena|release)[^/]*\.sql$"),
     S("T-19", "kolace databáze", r"\bCOLLATE\s+([\w]+)|NLS_LANG\s*=?\s*([\w.]+)", ".sql .ddl .sh .bat .config .xml .properties"), S("T-19", "kódování stránek nebo dat", r"(?:requestEncoding|responseEncoding|charset|CharacterEncoding|pageEncoding)\s*[=(:]\s*[\"']?([\w\-]{4,15})", ".config .xml .jsp .php .properties .aspx .html .asp"),
     S("T-19", "peníze v plovoucí čárce", r"\b(?:float|double|real|single)\s+\w*(?:cen|castk|částk|price|amount|total|suma|sazb)\w*", ".java .cs .vb .sql .php .pas .kt"),
@@ -82,12 +88,14 @@ STOPY = [
     S("T-35", "čekání v kódu", r"\bThread\.[Ss]leep\(\s*(\d+)|\bWAITFOR\s+DELAY\b|\busleep\("), S("T-36", "mezipaměť", r"(@Cacheable|<cache\b|\behcache\b|\bMemoryCache\b|HttpRuntime\.Cache|\bOutputCache\b|\bmemcached?\b|\bRedisTemplate\b|StackExchange\.Redis)"),
     S("T-37", "nastavení logování", r"\A", "", r"(?:^|/)(?:log4j2?|logback|log4net|nlog|logging|simplelogger)[^/]*\.(?:xml|properties|config|json)$"),
     S("T-37", "soubor s logem", r"<(?:file|param)\b[^>]*\bvalue=\"([^\"]+\.(?:log|txt))|<file>\s*([^<]+)|\.File\s*=\s*(\S+)|\bfileName\s*=\s*\"([^\"]+\.(?:log|txt))|error_log\s*=\s*(\S+)", ".xml .config .properties .ini"), S("T-37", "zápis do protokolu Windows", r"\bEventLog\.(?:WriteEntry|CreateEventSource)"),
-    S("T-38", "kontrolní adresa", r"[\"'/](health\w*|actuator|heartbeat|isalive|ping)\b[\"'/]?"), S("T-38", "stránka pro chyby", r"<error-page>|<customErrors\s+mode=\"(\w+)\"|\bApplication_Error\b"), S("T-38", "chyby posílá e-mailem", r"\b(SMTPAppender|SmtpAppender|MailAppender|ErrorMail|errorMail)\b"),
+    S("T-38", "kontrolní adresa", r"[\"'/](health\w*|actuator|heartbeat|isalive|ping)\b[\"'/]?", nutne="health|actuator|heartbeat|isalive|ping"), S("T-38", "stránka pro chyby", r"<error-page>|<customErrors\s+mode=\"(\w+)\"|\bApplication_Error\b"), S("T-38", "chyby posílá e-mailem", r"\b(SMTPAppender|SmtpAppender|MailAppender|ErrorMail|errorMail)\b"),
     S("T-39", "skript na opravu dat", r"\A", ".sql .sh .bat .ps1 .py", r"(?:^|/)[^/]*(?:oprava|fix|repair|korekce|hotfix|restart|rocni|uzaverka)[^/]*$"),
     S("T-42", "verze šifrování", r"\b(Ssl3|SSLv3|Tls1[0-3]?\b|Tls1[1-3]|TLSv1(?:\.[0-3])?|SecurityProtocolType\.\w+)", ".cs .vb .java .php .config .properties .xml .yml .conf"), S("T-42", "vypnutá kontrola certifikátu", r"ServerCertificateValidationCallback|TrustAll\w*|ALLOW_ALL_HOSTNAME|NoopHostnameVerifier|CURLOPT_SSL_VERIFYPEER\W+(?:false|0)|verify\s*=\s*False|rejectUnauthorized\W+false"),
     S("T-42", "vynucené HTTPS", r"<transport-guarantee>\s*(\w+)|requireSSL=\"(\w+)\"|\[RequireHttps\]|<redirect-http-to-https"), S("T-42", "volání bez šifrování", r"[\"'=>](http://(?!localhost|127\.|www\.w3|schemas?\.|[\w.]*(?:xmlsoap|java\.sun|jcp|apache|springframework|microsoft|mybatis|hibernate|w3|example|tempuri|jquery|oracle)\b)[\w.\-]+(?::\d+)?)", ".config .properties .java .cs .vb .php .yml .json"),
-    S("T-43", "pole s osobními nebo citlivými údaji", r"\b(?!(?:get|set|is|has|find|validate)[A-Z_])(\w*(?:rodne_?cis|rodcis|birth_?(?:date|day|num)|datum_?naroz|date_?of_?birth|\bssn\b|passport|cislo_?op\b|iban|cislo_?uctu|account_?num|card_?(?:num|no)\b|credit_?card|cvv|diagnoz|e_?mail\b|telefon|phone)\w*)", DATA),
-    S("T-44", "kdo a kdy změnil", r"\b(\w*(?:changed_?by|modified_?by|updated_?by|created_?by|zmenil|vytvoril|last_?upd(?:ate)?_?user|audit\w*)\b)", DATA), S("T-44", "historie změn", r"\bCREATE\s+TABLE\s+\S*?(\w*(?:_hist|history|historie|_aud|audit|_log)\w*)|@Audited|SYSTEM_VERSIONING", ".sql .ddl .java"),
+    S("T-43", "pole s osobními nebo citlivými údaji", r"\b(?!(?:get|set|is|has|find|validate)[A-Z_])(\w*(?:rodne_?cis|rodcis|birth_?(?:date|day|num)|datum_?naroz|date_?of_?birth|\bssn\b|passport|cislo_?op\b|iban|cislo_?uctu|account_?num|card_?(?:num|no)\b|credit_?card|cvv|diagnoz|e_?mail\b|telefon|phone)\w*)", DATA,
+      nutne="rodne|rodcis|birth|naroz|ssn|passport|cislo|iban|account|card|cvv|diagnoz|mail|telefon|phone"),
+    S("T-44", "kdo a kdy změnil", r"\b(\w*(?:changed_?by|modified_?by|updated_?by|created_?by|zmenil|vytvoril|last_?upd(?:ate)?_?user|audit\w*)\b)", DATA,
+                                                                                                                                                                     nutne="changed|modified|updated|created|zmenil|vytvoril|last|audit"), S("T-44", "historie změn", r"\bCREATE\s+TABLE\s+\S*?(\w*(?:_hist|history|historie|_aud|audit|_log)\w*)|@Audited|SYSTEM_VERSIONING", ".sql .ddl .java"),
     S("T-45", "doplněk v prohlížeči", r"(classid\s*=\s*[\"']clsid:|<applet\b|application/x-(?:shockwave-flash|silverlight)|\.jnlp\b|\.xap\b|ActiveXObject)", STRANKY), S("T-45", "tisk z prohlížeče", r"window\.print\(\)", STRANKY), S("T-45", "instalace na stanici", r"<PublishUrl>|<InstallUrl>|ClickOnce", ".csproj .vbproj .application"),
     S("T-46", "kód jen pro Internet Explorer", r"(showModalDialog|document\.all\b|attachEvent\(|X-UA-Compatible|<script[^>]+vbscript|new ActiveXObject|\[if\s+(?:lte?\s+)?IE)", STRANKY + " .config"),
     S("T-47", "překlady", r"\A", "", r"(?:[_.](?:cs|en|de|sk|pl|fr|hu|ru)(?:[_\-][A-Za-z]{2})?\.(?:properties|resx|po|ya?ml|json|xlf|neon))$"), S("T-47", "generování dokumentů", r"\b(JasperFillManager|CrystalDecisions|ReportViewer|iTextSharp|com\.lowagie|itextpdf|FPDF|TCPDF|org\.apache\.poi|PHPExcel|Excel\.Application|EPPlus|ClosedXML)\b"),
@@ -226,14 +234,18 @@ def z_podkladu(slozka: str) -> dict[str, list[str]]:
 
 def z_textu(koren: str, jen: str, otazky: set | None = None) -> dict[str, list[str]]:
     """Stopy jen k vybraným otázkám, ostatní vzory se na velkém repozitáři zbytečně pouští na každý soubor."""
-    stopy = [(i, s, sp.predpony(s[2])) for i, s in enumerate(STOPY) if otazky is None or s[0] in otazky]
+    stopy = [(i, s) for i, s in enumerate(STOPY) if otazky is None or s[0] in otazky]
     nalezy: dict[tuple, list] = {}
-    for c in sp.seznam_souboru(koren, jen):
-        if sp.je_cizi(c) or sp.je_generovany(c) or ZBYTECNE.search(c) or sp.TESTY.search(c):
+    hodnot, plne = Counter(), set()  # kolik různých hodnot už stopa má; které dosáhly stropu
+    cesty = sp.seznam_souboru(koren, jen)
+    cizi_slozky = sp.cizi_prefixy(cesty)
+    for c in cesty:
+        jen_jmenem = sp.test_jen_jmenem(c)  # EMailTest.java mimo složku testů: test to být nemusí, rozhodne obsah
+        if sp.je_cizi(c, cizi_slozky) or sp.je_generovany(c) or ZBYTECNE.search(c) or (sp.TESTY.search(c) and not jen_jmenem):
             continue
         ext, text, nizky = sp.pripona(c), None, ""
-        for i, (ot, popis, vzor, pripony, cesta, citlive), sito in stopy:
-            if pripony and ext not in pripony or cesta and not cesta.search(c):
+        for i, (ot, popis, vzor, pripony, cesta, citlive, sito) in stopy:
+            if i in plne or pripony and ext not in pripony or cesta and not cesta.search(c):
                 continue
             if vzor.pattern == r"\A":  # stačí, že soubor existuje
                 z = nalezy.setdefault((i, ""), [0, f"`{c}`"])
@@ -248,6 +260,8 @@ def z_textu(koren: str, jen: str, otazky: set | None = None) -> dict[str, list[s
                         text = ""
                     if ext in (".xml", ".config"):
                         text = re.sub(r"<!--[\s\S]*?-->", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+                    if sp.ma_cizi_hlavicku(c, text) or (jen_jmenem and sp.je_test(c, text)):  # knihovna přibalená pod vlastním jménem; skutečný test
+                        text = ""
                 nizky = text.lower()
             if not text or not sp.muze_sedet(sito, nizky):
                 continue
@@ -258,10 +272,14 @@ def z_textu(koren: str, jen: str, otazky: set | None = None) -> dict[str, list[s
                 if klic in videne:
                     continue
                 videne.add(klic)
+                if (i, klic) not in nalezy:
+                    hodnot[i] += 1
                 z = nalezy.setdefault((i, klic), [0, f"`{c}:{text.count(chr(10), 0, m.start()) + 1}`", hodnota])
                 z[0] += 1
                 if len(videne) >= 12:
                     break
+            if hodnot[i] >= HODNOT_NA_STOPU:
+                plne.add(i)
     r: dict[str, list[str]] = defaultdict(list)
     podle_stopy = defaultdict(list)
     for (i, _), z in nalezy.items():
@@ -273,7 +291,8 @@ def z_textu(koren: str, jen: str, otazky: set | None = None) -> dict[str, list[s
             z = skupina[0]
             r[ot].append(popis + (f" `{z[2]}`" if len(z) > 2 and z[2] else "") + f": {z[1]}" + (f" (souborů: {z[0]})" if z[0] > 1 else ""))
         else:
-            r[ot].append(popis + ": " + "; ".join(f"`{z[2]}` {z[1]}" + (f" ({z[0]} souborů)" if z[0] > 4 else "") for z in skupina[:5]) + (f" a {len(skupina) - 5} dalších hodnot" if len(skupina) > 5 else ""))
+            r[ot].append(popis + ": " + "; ".join(f"`{z[2]}` {z[1]}" + (f" ({z[0]} souborů)" if z[0] > 4 else "") for z in skupina[:5])
+                         + (f" a {'nejméně ' if i in plne else ''}{len(skupina) - 5} dalších hodnot" if len(skupina) > 5 else ""))
     return r
 
 

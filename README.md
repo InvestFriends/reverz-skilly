@@ -15,6 +15,7 @@ Před každou analýzou aplikace i portfolia se **zeptá, jak podrobná má být
 |---|---|
 | „Udělej inventuru všech repozitářů v organizaci FIRMA.“ | tabulku všech repozitářů s technologií a datem poslední skutečné změny, seznam pravděpodobných kopií |
 | „Zreverzuj aplikaci FIRMA/evidence-smluv.“ | kartu aplikace: manažerské shrnutí, funkce, data, napojení, pravidla, rizika, otázky na lidi |
+| „Udělej úplnou analýzu velké aplikace FIRMA/erp.“ | rozdělení na funkční oblasti, pravidla ze všech oblastí v jedné číselné řadě a přiznané pokrytí: kolik vstupních bodů je opravdu přečteno |
 | „Jak je evidence smluv postavená a co v ní na čem závisí?“ | architekturu: nasaditelné části, moduly s diagramem, kruhové závislosti, u COBOLu kdo který program volá |
 | „Na jakých verzích evidence smluv stojí?“ | soupis komponent s verzemi, místem v kódu a koncem podpory; zvlášť verze, které se musí zjistit na serveru |
 | „Srovnej technologie všech našich starých aplikací.“ | tabulku odpovědí na stejné otázky a dotazník podle toho, koho se ptát |
@@ -53,10 +54,10 @@ Zabal složku `skills/reverzni-inzenyrstvi` do ZIPu a nahraj ji podle [návodu n
 
 ## Jak to pracuje
 
-1. **Otisk.** Skript během vteřin projde kód a vypíše vstupní body, tabulky, napojení, místa plná podmínek a co v repozitáři chybí. Zároveň udělá soupis komponent s verzemi a mapu modulů.
-2. **Čtení.** Agent prochází vstupní body jeden po druhém od vstupu až k datům a odškrtává si je. Na konci je vidět, kolik jich opravdu přečetl.
+1. **Otisk.** Skript během vteřin, u velkého repozitáře během pár minut, projde kód a vypíše vstupní body, tabulky, napojení, místa plná podmínek a co v repozitáři chybí. Třídy, které rámec zapojuje jménem z databáze nebo nastavení, hledá podle toho, od čeho dědí. Zároveň udělá soupis komponent s verzemi a mapu modulů.
+2. **Čtení.** Agent prochází vstupní body jeden po druhém od vstupu až k datům a odškrtává si je. Na konci je vidět, kolik jich opravdu přečetl. Velkou aplikaci si nejdřív rozdělí na oblasti; čte je postupně, nebo je se souhlasem uživatele rozdá pomocným agentům, a výsledky spojí skript.
 3. **Pravidla a odpovědi.** Každé pravidlo i technologická odpověď má důkaz a štítek *ověřeno*, *odvozeno* nebo *neznámé*. Co z kódu poznat nejde, zůstane jako otázka s tím, koho se zeptat.
-4. **Kontrola.** Druhý skript ověří, že odkazy někam vedou, že do textu neproteklo heslo a které soubory plné podmínek rozbor necituje.
+4. **Kontrola.** Kontrolní skript ověří, že odkazy někam vedou, že do textu neproteklo heslo a které soubory plné podmínek rozbor necituje. Vypíše pokrytí vstupních bodů a analýzu nepustí jako úplnou, dokud zůstává něco nepřečteného.
 
 ## Konec podpory
 
@@ -74,8 +75,9 @@ Agent podle skillu z repozitářů jen čte, rozebíranou aplikaci nespouští, 
 - Verze v repozitáři není verze na serveru. Projekt může být psaný pro Javu 8 a běžet na jedenáctce; skript takové případy označí a řekne, jak verzi zjistit.
 - Vrstvy a moduly v mapě jsou odhad podle složek a jmen. Volání přes reflexi, databázi nebo nastavení v ní být nemusí.
 - Otisk hledá podle vzorů v textu. Co aplikace skládá až za běhu, najde jen částečně a upozorní na to.
+- Systémy, které mají seznam procesů a obrazovek uložený v databázi (typicky ERP), neřeknou v repozitáři, co je opravdu zapojené. Skill najde třídy podle dědičnosti a o výpis z databáze si řekne.
 - Binární soubory (Crystal Reports, Oracle Forms, PowerBuilder, Access) je potřeba nejdřív vyexportovat.
-- Celý postup prošel na [JPetStore](https://github.com/mybatis/jpetstore-6) (Java). Skripty jsou vyzkoušené i na [eShopModernizing](https://github.com/dotnet-architecture/eShopModernizing) (.NET) a [CardDemo](https://github.com/aws-samples/aws-mainframe-modernization-carddemo) (COBOL). Ostatní technologie mají příručku, ale na velké skutečné aplikaci se zatím nezkoušely.
+- Celý postup prošel na [JPetStore](https://github.com/mybatis/jpetstore-6) (Java). Úplná analýza po oblastech s pomocnými agenty se zkoušela na [iDempiere](https://github.com/idempiere/idempiere) (ERP v Javě, 13 tisíc souborů). Skripty jsou vyzkoušené i na [eShopModernizing](https://github.com/dotnet-architecture/eShopModernizing) a [eShopOnWeb](https://github.com/dotnet-architecture/eShopOnWeb) (.NET), [CardDemo](https://github.com/aws-samples/aws-mainframe-modernization-carddemo) (COBOL) a [Open Source Point of Sale](https://github.com/opensourcepos/opensourcepos) (PHP). Ostatní technologie mají příručku, ale na velké skutečné aplikaci se zatím nezkoušely.
 
 ## Co použít na samotný přepis
 
@@ -89,8 +91,8 @@ Skill končí u podkladů. Na ně se dá navázat hotovými nástroji:
 ```
 skills/reverzni-inzenyrstvi/
 ├── SKILL.md            postup, podle kterého agent pracuje
-├── references/         příručky: architektura, technologické otázky, obchodní pravidla, Java, .NET, databáze, mainframe, ostatní, GitHub
-├── assets/             šablony: karta aplikace, architektura, technologie, přehled aplikací, zadání pro přepis, dopad vypnutí, stav práce
+├── references/         příručky: architektura, technologické otázky, obchodní pravidla, velká aplikace po oblastech, Java, .NET, databáze, mainframe, ostatní, GitHub
+├── assets/             šablony: karta aplikace, architektura, technologie, přehled aplikací, zadání pro přepis, zadání pro oblasti, dopad vypnutí, stav práce
 └── scripts/            skripty v tabulce níže
 ukazky/jpetstore/       ukázková karta aplikace, architektura a odpovědi na technologické otázky
 ```
@@ -100,11 +102,13 @@ Skripty jdou použít i samostatně, každý vypíše nápovědu s `--help`:
 | Skript | K čemu je |
 |---|---|
 | `inventura.py` | přehled všech repozitářů v organizaci |
-| `otisk.py` | všechny podklady k jedné aplikaci najednou; volá i tři následující |
+| `otisk.py` | všechny podklady k jedné aplikaci najednou; volá i tři následující. Opakovaný běh zachová stavy vstupních bodů, `--rodina` přidá třídy podle předka |
 | `komponenty.py` | soupis komponent a verzí, s `--souhrn` napříč aplikacemi |
 | `architektura.py` | nasaditelné části, moduly a závislosti |
 | `otazky.py` | stopy k technologickým otázkám, stav odpovědí, se `--souhrn` srovnání aplikací a dotazník |
-| `over_dukazy.py` | kontrola, že odkazy v hotových dokumentech vedou tam, kam mají |
+| `oblasti.py` | rozdělení vstupních bodů na funkční oblasti, společné zadání pro pomocné agenty, stav oblastí |
+| `slouc_oblasti.py` | sloučení výstupů oblastí: přečíslování pravidel, stavy vstupních bodů, možné duplicity |
+| `over_dukazy.py` | kontrola, že odkazy v hotových dokumentech vedou tam, kam mají; pokrytí vstupních bodů, s `--uplna` hlídá úplnost |
 
 ## Licence
 

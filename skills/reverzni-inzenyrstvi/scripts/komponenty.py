@@ -5,7 +5,7 @@
   python3 -I komponenty.py KLON --vystup reverz/APLIKACE --podpora     # navíc konec podpory z endoflife.date
   python3 -I komponenty.py --souhrn reverz                             # co kde běží napříč aplikacemi
 
-Čte Maven, Gradle, Ivy, NuGet, npm, Bower, Composer, pip, Bundler, Go, Dockerfile, knihovny jar a dll uložené
+Čte Maven, Gradle, Ivy, cílovou platformu Eclipse (.target) a manifesty OSGi, NuGet, npm, Bower, Composer, pip, Bundler, Go, Dockerfile, knihovny jar a dll uložené
 přímo v repozitáři, webové knihovny ve složkách se skripty, popisy aplikačních serverů, výpisy databází,
 projekty VB6 a jména knihoven v JCL. Nic nespouští ani nesestavuje; verzi dll čte z hlavičky souboru.
 
@@ -27,7 +27,7 @@ from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import spolecne as sp  # noqa: E402
-from komponenty_zdroje import CELKY, CIL_PREKLADU, DRUHY, HLAVNI, Soupis, cisla, soupis  # noqa: E402
+from komponenty_zdroje import CELKY, CIL_PREKLADU, DRUHY, HLAVNI, POM_MIMO, Soupis, cisla, soupis  # noqa: E402
 
 ZDROJ_PODPORY = "https://endoflife.date"
 
@@ -230,7 +230,9 @@ def zapis_aplikace(s: Soupis, slozka: str, nazev: str, poznamka_podpory: str) ->
             po_verzich: dict[str, list[str]] = {}
             for z in skupina:
                 po_verzich.setdefault(z["verze"], []).extend(z["mista"])
-            r.append(f"| {bunka(n)} | " + "; ".join(f"{v} (`{m[0]}`{a_dalsi(len(m) - 1)})" for v, m in list(po_verzich.items())[:6]) + " |")
+            mimo = {z["verze"] for z in skupina if POM_MIMO in z["poznamka"]}
+            r.append(f"| {bunka(n)} | " + "; ".join(f"{v} (`{m[0]}`{a_dalsi(len(m) - 1)}{', mimo hlavní sestavení' if v in mimo else ''})"
+                                                     for v, m in list(po_verzich.items())[:6]) + " |")
         if len(k) > 25:
             r.append(f"\nZobrazeno 25 z {len(k)}, zbytek poznáš v `komponenty.csv` podle opakujícího se jména.")
     nezname = [z for z in zaznamy if z["presnost"] == "neznámá" and z["druh"] not in ("sestavení", "vývoj a testy", "vlastní modul")]
@@ -313,7 +315,8 @@ def souhrn(slozka: str) -> int:
 
 def hlavni(zaznamy: list[dict]) -> list[list[str]]:
     """Řádky krátké tabulky pro otisk: [komponenta, verze, podpora, druh, kde]."""
-    return [[z["nazev"], z["verze"] or "neznámá", odkaz_podpory(z), z["druh"], f"`{z['mista'][0]}`{a_dalsi(len(z['mista']) - 1)}"]
+    return [[z["nazev"], z["verze"] or "neznámá", odkaz_podpory(z), z["druh"],
+             f"`{z['mista'][0]}`{a_dalsi(len(z['mista']) - 1)}" + (" (mimo hlavní sestavení)" if POM_MIMO in z["poznamka"] else "")]
             for z in slouc([z for z in zaznamy if je_hlavni(z)])]
 
 
@@ -321,7 +324,8 @@ def zpracuj(koren: str, jen: str, vystup: str, podpora: bool, zdroj: str) -> tup
     """Společný vstup pro příkazovou řádku i pro otisk.py. Vrátí (komponenty, upozornění k podpoře)."""
     s = soupis(koren, jen)
     chyba = dopln_podporu(list(s.zaznamy.values()), os.path.dirname(os.path.abspath(vystup)), zdroj, podpora)
-    upozorneni = f"Konec podpory se nepodařilo stáhnout ({chyba}). Ověř ho na odkazech v tabulce, z paměti ho nepiš." if chyba else ""
+    upozorneni = (f"Konec podpory se nepodařilo stáhnout ({chyba}). Skript se na {zdroj.split('//')[-1]} nedostal, síť to tu může blokovat. "
+                  "Ověř ho na odkazech v tabulce jiným nástrojem (prohlížeč, čtení webové stránky) nebo u výrobce a z paměti ho nepiš.") if chyba else ""
     nazev = (sp.adresa_repozitare(koren)[1] or os.path.basename(os.path.abspath(koren))) + (f" / {jen.strip('/')}" if jen else "")
     return zapis_aplikace(s, vystup, nazev, upozorneni), upozorneni
 

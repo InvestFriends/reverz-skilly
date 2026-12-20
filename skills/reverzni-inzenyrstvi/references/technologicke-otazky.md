@@ -3,7 +3,7 @@
 Standardně se odpovídá jen na **14 hlavních (★)**. Všech 50 (`otazky.py … --vsechny`) má smysl, když se aplikace bude přepisovat, povyšovat nebo vypínat. Stejné znění u každé aplikace dovoluje srovnání.
 
 - Odpovídej věcně a konkrétně jednou nebo dvěma větami: „Tomcat 8.5.34, jedna instance na serveru app07“.
-- Jistota je **ověřeno**, **odvozeno**, **neznámé**, nebo **netýká se**. U prvních dvou patří do posledního sloupce důkaz, u neznámých zůstává, koho se ptát.
+- Jistota je **ověřeno**, **odvozeno**, **neznámé**, nebo **netýká se**, bez dalších slov. Upřesnění („ověřeno jen pro produkci“) patří do odpovědi; jiný text ve sloupci kontrolní skript odmítne. U prvních dvou patří do posledního sloupce důkaz, u neznámých zůstává, koho se ptát.
 - Na otázky o provozu je odpověď ze serveru cennější než z kódu. Když se liší, zapiš obě.
 
 Nejdůležitější navíc: pro vypnutí T-23, T-24 a T-44, pro přepis T-16, T-19, T-30, T-31, T-47 a T-50, pro povýšení verzí T-07 až T-09, T-48 a T-50.

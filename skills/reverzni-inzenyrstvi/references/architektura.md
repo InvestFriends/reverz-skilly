@@ -7,7 +7,7 @@ Výstup patří do `reverz/APLIKACE/architektura.md` podle šablony `<skill>/ass
 ## Postup
 
 1. **Přečti `moduly.md`.** Dělá ho `otisk.py`, samostatně `architektura.py`. Jsou v něm nasaditelné části, moduly, diagram závislostí, kruhy, nejpoužívanější soubory a u COBOLu tabulka, kdo který program spouští a volá.
-2. **Oprav dělení.** Skript dělí podle projektů a složek. Když je kód v jedné hromadě, rozděl ho podle předpon jmen, oblastí funkcí nebo tabulek a napiš, podle čeho. Jemnost se mění přes `--modulu 25`.
+2. **Oprav dělení.** Skript dělí podle projektů a složek. Když je kód v jedné hromadě, rozděl ho podle předpon jmen, oblastí funkcí nebo tabulek a napiš, podle čeho. Jemnost se mění přes `--modulu 25`. Kde leží vedle sebe desítky projektů, nechá skript samostatně ty největší a zbytek spojí do modulu „kořen“; podívej se, co v něm je. Migrační skripty databáze tvoří vlastní moduly bez vazeb: nejsou částí aplikace, jen historií změn.
 3. **Ověř vrstvy na jednom průchodu.** Vezmi typický zápis (uložení objednávky) a projdi ho od obrazovky po databázi. Odpovídá tomu, co kreslí diagram? U starých aplikací často ne: obrazovka volá proceduru rovnou a „servisní vrstva“ jen přeposílá.
 4. **Doplň vazby, které nejsou v importech** (tabulka níže). Právě ty rozhodují, co se rozbije.
 5. **Nakresli pohledy**, které mají pro aplikaci smysl, a každý do deseti uzlů. Pod obrázek patří věta, co z něj plyne.

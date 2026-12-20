@@ -10,7 +10,7 @@
 | **Hlavní rizika** | {nejvýš tři, podle závažnosti, s dopadem na provoz nebo peníze} |
 | **Dopad výpadku** | {co by přestalo fungovat a koho by se to dotklo; co není ověřeno, označit} |
 | **Potřebná rozhodnutí** | {nejvýš tři otevřené otázky s odkazem O-xx a s tím, kdo má rozhodnout} |
-| **Spolehlivost analýzy** | {X} z {Y} vstupních bodů přečteno. {Co analýza nepokrývá.} |
+| **Spolehlivost analýzy** | {Věta o pokrytí, jak ji vypsal over_dukazy.py: X z Y vstupních bodů přečteno celé, Z zběžně, …} {Co analýza nepokrývá.} |
 
 | Identifikace dokumentu | |
 |---|---|
@@ -22,7 +22,7 @@
 
 ## 1. Funkční rozsah
 
-<!-- Z pohledu uživatele, 4 až 10 oblastí. Ne seznam tříd. -->
+<!-- Z pohledu uživatele, 4 až 10 oblastí. Ne seznam tříd. Když se aplikace dělila na oblasti (oblasti.md), jsou to právě ony. -->
 
 | Oblast | Podporované činnosti | Vstupní body |
 |---|---|---|
@@ -58,16 +58,31 @@ flowchart LR
 
 ## 6. Obchodní pravidla
 
-<!-- Seskup podle oblasti. Nad 30 pravidel je přesuň do pravidla.md a zde nech deset nejdůležitějších. -->
+<!-- Seskup podle oblasti. Do 30 pravidel je piš sem ve tvaru níž. -->
 
 ### P-01 {Pravidlo jednou větou} [{ověřeno / odvozeno / neznámé}]
 {Dvě srozumitelné věty.}
 - Doklad: [`{Soubor:řádky}`]({trvalý odkaz})
 - Příklad: {vymyšlené údaje → výsledek}
 
+<!-- Nad 30 pravidel patří všechna do pravidla.md a tady zůstane jen jejich počet a tabulka deseti nejdůležitějších. Pravidlo se tu
+     neopisuje znovu: číslo smí označovat jedno pravidlo a dvě kopie se časem rozejdou.
+
+Pravidel je {N}, z toho ověřených {M}; úplný seznam je v [pravidla.md](pravidla.md).
+
+| Pravidlo | Shrnutí | Oblast |
+|---|---|---|
+| [P-07](pravidla.md) | {jednou větou} | {oblast} |
+-->
+
 ### Chování k posouzení
 
-<!-- Chování, které může být chybou. Popiš, co kód dělá, ne co by měl. Každá položka má otázku. -->
+<!-- Chování, které může být chybou. Popiš, co kód dělá, ne co by měl. Každá položka má doklad a otázku.
+     Když jich je hodně, uveď v manažerském shrnutí jejich počet a ta s největším dopadem. -->
+
+| # | Co kód dělá | Doklad | Otázka |
+|---|---|---|---|
+| K-01 | | [`{Soubor:řádky}`]({trvalý odkaz}) | |
 
 ## 7. Role a oprávnění
 
@@ -107,4 +122,5 @@ flowchart LR
 
 ## Příloha B: Metodika a rozsah analýzy
 
-<!-- Co bylo přečteno, co jen zběžně a co vůbec, použité podklady, neověřená tvrzení. Čísla ze skriptu over_dukazy.py. -->
+<!-- Co bylo přečteno, co jen zběžně a co vůbec, a proč se vynechávalo; použité podklady, neověřená tvrzení. Čísla i důvody vypisuje over_dukazy.py.
+     U práce po oblastech: kolik oblastí, kdo je četl (jedno čtení, nebo pomocní agenti) a která zjištění byla ověřena ručně. -->

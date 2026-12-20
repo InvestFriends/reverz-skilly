@@ -1,4 +1,4 @@
-"""Odkud se berou verze: čtení Mavenu, Gradlu, NuGetu, npm, archivů, popisů serverů, výpisů databází a JCL.
+"""Odkud se berou verze: čtení Mavenu, Gradlu, cílové platformy Eclipse, NuGetu, npm, archivů, popisů serverů, výpisů databází a JCL.
 
 Používá ho komponenty.py. Nový zdroj verzí se přidává sem: buď řádek do některé z tabulek, nebo funkce volaná ze soupis().
 """
@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import posixpath
 import re
 import struct
 import zipfile
@@ -51,6 +52,7 @@ PRODUKTY = [(re.compile(v, re.I), p, d) for v, p, d in [
     (r"^(?:org\.apache\.struts|struts):|^struts(?:2?-(?:core|taglib|tiles|extras|el|bean|html|logic))?$", "apache-struts", "rámec"), (r"^org\.hibernate(?:\.orm)?:hibernate(?:-core|-entitymanager)?$|^hibernate:hibernate\d?$|^hibernate(?:\d|-core|-entitymanager)?$", "hibernate-orm", "rámec"),
     (r"^org\.apache\.camel:", "apache-camel", "rámec"), (r"^io\.quarkus(?:\.platform)?:", "quarkus-framework", "rámec"),
     (r"^org\.grails:", "grails", "rámec"), (r"^(?:log4j:log4j|org\.apache\.logging\.log4j:log4j-(?:core|api))$|^log4j(?:-core|-api)?$", "log4j", "knihovna"),
+    (r"^ZK Framework$|^org\.zkoss\.(?:zk|common|zul|zkplus)(?::|$)", "", "rámec"),
     (r"^@angular/core$", "angular", "rámec"), (r"^(?:angular|angularjs(?:\.core)?)$", "angularjs", "webová knihovna"), (r"^react$", "react", "rámec"),
     (r"^vue$", "vue", "rámec"), (r"^jquery[-. ]?ui(?:\.combined)?$", "jquery-ui", "webová knihovna"), (r"^jquery$", "jquery", "webová knihovna"),
     (r"^bootstrap$", "bootstrap", "webová knihovna"), (r"^electron$", "electron", "rámec"),
@@ -152,8 +154,11 @@ class Soupis:
             poznamka = (poznamka + "; " if poznamka else "") + "komerční nebo omezená licence, ověřit"
         if not verze and not poznamka and not z["poznamka"]:
             poznamka = "verze není uvedená"
-        if poznamka and poznamka not in z["poznamka"]:
-            z["poznamka"] = (z["poznamka"] + "; " if z["poznamka"] else "") + poznamka
+        mam = z["poznamka"].split("; ") if z["poznamka"] else []
+        for cast in poznamka.split("; ") if poznamka else ():  # stejná poznámka z více míst se neopakuje
+            if cast and cast not in mam and cast not in z["poznamka"]:
+                mam.append(cast)
+        z["poznamka"] = "; ".join(mam)
 
 
 def prvek(blok: str, jmeno: str) -> str:
@@ -193,6 +198,7 @@ def maven(s: Soupis, cesty: list[str]) -> None:
             "v": prvek(hlavicka, "version") or prvek(r, "version"), "rizene": {},
         }
     podle_jmena = {p["a"]: c for c, p in pomy.items() if p["a"]}
+    mimo_sestaveni = mimo_hlavni_sestaveni(pomy, podle_jmena)
 
     def predci(cesta: str) -> list[dict]:
         rada, videne = [], set()
@@ -239,23 +245,28 @@ def maven(s: Soupis, cesty: list[str]) -> None:
     vlastni = {(p["g"], p["a"]) for p in pomy.values()}
     for cesta, pom in pomy.items():
         t, (rg, ra, rv) = pom["text"], pom["rodic"]
+        navic = POM_MIMO if cesta in mimo_sestaveni else ""
+
+        def pridej(*a, poznamka: str = "", _navic=navic, **k) -> None:  # co je v pomu mimo sestavení, nese o tom poznámku
+            s.pridej(*a, poznamka="; ".join(x for x in (poznamka, _navic) if x), **k)
+
         if pom["a"]:
             s.pridej("vlastní modul", ":".join(x for x in (pom["g"], pom["a"]) if x), dosad(pom["v"], cesta), cesta, t.find(f"<artifactId>{pom['a']}"), system="Maven")
         mimo = ra and ra not in podle_jmena
         if mimo:
-            s.pridej("sestavení", f"{rg}:{ra}", rv, cesta, pom["rodic_pozice"], system="Maven", pouziti="sestavení",
+            pridej("sestavení", f"{rg}:{ra}", rv, cesta, pom["rodic_pozice"], system="Maven", pouziti="sestavení",
                      poznamka="rodičovský projekt mimo repozitář, může určovat další verze")
             if rg == "org.springframework.boot":
-                s.pridej("rámec", rg, rv, cesta, pom["rodic_pozice"], system="Maven")
+                pridej("rámec", rg, rv, cesta, pom["rodic_pozice"], system="Maven")
         for klic in ("maven.compiler.release", "maven.compiler.target", "maven.compiler.source", "java.version", "jdk.version", "javaVersion", "java.release.version"):
             hodnota = dosad(pom["vlastnosti"].get(klic, ""), cesta)
             if re.match(r"\d", hodnota):
-                s.pridej("běhové prostředí", "Java", java_verze(hodnota), cesta, max(0, t.find(f"<{klic}>")), poznamka=CIL_PREKLADU)
+                pridej("běhové prostředí", "Java", java_verze(hodnota), cesta, max(0, t.find(f"<{klic}>")), poznamka=CIL_PREKLADU)
                 break
         else:
             m = re.search(r"maven-compiler-plugin</artifactId>[\s\S]{0,600}?<(release|target|source)>\s*([^<]+?)\s*</\1>", t)
             if m:
-                s.pridej("běhové prostředí", "Java", java_verze(dosad(m.group(2), cesta)), cesta, m.start(2), poznamka=CIL_PREKLADU)
+                pridej("běhové prostředí", "Java", java_verze(dosad(m.group(2), cesta)), cesta, m.start(2), poznamka=CIL_PREKLADU)
         profily = [(m.start(), m.end(), prvek(m.group(0), "id")) for m in re.finditer(r"<profile>[\s\S]*?</profile>", t)]
 
         def profil_na(pozice):
@@ -265,7 +276,7 @@ def maven(s: Soupis, cesty: list[str]) -> None:
             jmeno = {"tomcat": "Tomcat", "jetty": "Jetty", "jboss": "JBoss/WildFly", "wildfly": "JBoss/WildFly", "weblogic": "WebLogic",
                      "websphere": "WebSphere", "liberty": "WebSphere Liberty", "glassfish": "GlassFish", "tomee": "TomEE"}.get(m.group(1).lower(), m.group(1).capitalize())
             profil = profil_na(m.start())
-            s.pridej("aplikační server", jmeno, m.group(2), cesta, m.start(), presnost="nepřímo",
+            pridej("aplikační server", jmeno, m.group(2), cesta, m.start(), presnost="nepřímo",
                      poznamka="server nastavený v sestavení" + (f" (profil {profil})" if profil else "") + ", ostrý může být jiný")
         telo = zakryj(zakryj(t, r"<dependencyManagement>[\s\S]*?</dependencyManagement>"), r"<(build|reporting)>[\s\S]*?</\1>")
         for g, a, v, rozsah, pozice in zavislosti(telo):
@@ -288,12 +299,39 @@ def maven(s: Soupis, cesty: list[str]) -> None:
                         poznamka = f"verzi určuje {urcuje}" if urcuje else "verze není v repozitáři"
             if profil is not None:
                 poznamka = (poznamka + "; " if poznamka else "") + f"jen v profilu {profil}"
-            s.pridej("knihovna", f"{g}:{a}", v, cesta, pozice, system="Maven", pouziti="test" if rozsah == "test" else "běh", poznamka=poznamka)
+            pridej("knihovna", f"{g}:{a}", v, cesta, pozice, system="Maven", pouziti="test" if rozsah == "test" else "běh", poznamka=poznamka)
         for m in re.finditer(r"<plugin>([\s\S]*?)</plugin>", t):
             blok = zakryj(m.group(1), r"<(dependencies|configuration|executions)>[\s\S]*?</\1>")
             if prvek(blok, "version"):
-                s.pridej("sestavení", f"{prvek(blok, 'groupId') or 'org.apache.maven.plugins'}:{prvek(blok, 'artifactId')}", dosad(prvek(blok, "version"), cesta),
+                pridej("sestavení", f"{prvek(blok, 'groupId') or 'org.apache.maven.plugins'}:{prvek(blok, 'artifactId')}", dosad(prvek(blok, "version"), cesta),
                          cesta, m.start(), system="Maven", pouziti="sestavení")
+
+
+POM_MIMO = "pom není modulem hlavního sestavení, do aplikace se dostat nemusí"
+
+
+def mimo_hlavni_sestaveni(pomy: dict[str, dict], podle_jmena: dict[str, str]) -> set[str]:
+    """Pomy, ke kterým se z kořenového pomu nedá dojít přes <module> ani přes <parent>. Bývají to pomůcky a pokusy:
+    jejich knihovny v aplikaci být nemusí, a přesto by v soupisu vypadaly stejně vážně jako ty skutečné.
+    Když kořenový pom s moduly není právě jeden, nehodnotí se nic."""
+    nejvys = min((c.count("/") for c in pomy), default=0)
+    koreny = [c for c in pomy if c.count("/") == nejvys and "<module>" in pomy[c]["text"]]
+    if len(koreny) != 1 or len(pomy) < 3:
+        return set()
+    dosazitelne, fronta = set(), [koreny[0]]
+    while fronta:
+        cesta = fronta.pop()
+        if cesta in dosazitelne or cesta not in pomy:
+            continue
+        dosazitelne.add(cesta)
+        slozka = cesta.rsplit("/", 1)[0] if "/" in cesta else ""
+        for modul in re.findall(r"<module>\s*([^<]+?)\s*</module>", pomy[cesta]["text"]):
+            cil = posixpath.normpath(posixpath.join(slozka, modul))
+            fronta.append(cil if cil.endswith(".xml") else "pom.xml" if cil == "." else cil + "/pom.xml")
+        rodic = podle_jmena.get(pomy[cesta]["rodic"][1], "")
+        if rodic:
+            fronta.append(rodic)
+    return set(pomy) - dosazitelne
 
 
 def gradle(s: Soupis, cesta: str, promenne: dict[str, str]) -> None:
@@ -354,6 +392,44 @@ def ant(s: Soupis, cesta: str) -> None:
             verze = re.sub(r"\$\{([^}]+)\}", lambda p: hodnoty.get(p.group(1), p.group(0)), verze)
         if verze:
             s.pridej("běhové prostředí", "Java", java_verze(verze), cesta, m.start(), poznamka=CIL_PREKLADU)
+
+
+# jednotky p2, které patří k jednomu produktu a pod svým jménem by nikomu nic neřekly
+JEDNOTKY_P2 = {**{j: "ZK Framework" for j in ("zk", "zul", "zhtml", "zkbind", "zkplus", "zcommon", "zweb", "zel", "zkwebfragment", "zweb-dsp", "zkmax", "zkex")}}
+
+
+def cilova_platforma(s: Soupis, cesta: str) -> None:
+    """Soubor .target (Eclipse, Tycho): seznam toho, z čeho se skládá aplikace postavená na OSGi. Knihovny tu nejsou
+    v závislostech pom.xml, takže bez něj soupis ukáže jen nástroje sestavení a skutečné verze serveru a rámců chybí."""
+    t = zakryj(s.text(cesta), r"<!--[\s\S]*?-->")
+    if "<target" not in t or "<location" not in t:
+        return
+    for m in re.finditer(r"<location\b([^>]*)>([\s\S]*?)</location>", t):
+        telo, zacatek = m.group(2), m.start(2)
+        if atributy(m.group(1)).get("type", "").lower() == "maven":
+            bloky = [(b.group(1), zacatek + b.start(1)) for b in re.finditer(r"<dependency>([\s\S]*?)</dependency>", telo)] or [(telo, zacatek)]
+            for blok, pozice in bloky:
+                g, a, v = prvek(blok, "groupId"), prvek(blok, "artifactId"), prvek(blok, "version")
+                if a:
+                    s.pridej("knihovna", f"{g}:{a}", "" if v == "0.0.0" else v, cesta, pozice + max(0, blok.find("<version>")), system="Eclipse (Maven)")
+        else:
+            for u in re.finditer(r"<unit\b([^>]*?)/?>", telo):
+                a = atributy(u.group(1))
+                jmeno, verze = a.get("id", ""), a.get("version", "")
+                if jmeno.endswith((".source", ".feature.group")) and jmeno.rsplit(".", 2)[0] in t:
+                    jmeno = re.sub(r"\.(?:source|feature\.group)$", "", jmeno)
+                s.pridej("knihovna", JEDNOTKY_P2.get(jmeno, jmeno), "" if verze == "0.0.0" else verze, cesta, zacatek + u.start(), system="Eclipse p2",
+                         poznamka="" if verze != "0.0.0" else "verze 0.0.0 znamená nejnovější z úložiště, skutečnou určí sestavení")
+
+
+def manifest_osgi(s: Soupis, cesta: str) -> None:
+    """META-INF/MANIFEST.MF vlastního modulu OSGi: pro jakou Javu je psaný."""
+    t = s.text(cesta)
+    cely = re.sub(r"\r?\n ", "", t)
+    for m in re.finditer(r"^Bundle-RequiredExecutionEnvironment:\s*(.+)$|osgi\.ee=JavaSE\)\(version=([\d.]+)\)", cely, re.M):
+        for verze in re.findall(r"(?:JavaSE|J2SE)-([\d.]+)", m.group(1) or "") or ([m.group(2)] if m.group(2) else []):
+            s.pridej("běhové prostředí", "Java", java_verze(verze), cesta, max(0, t.find("Bundle-RequiredExecutionEnvironment")),
+                     poznamka=CIL_PREKLADU + "; podle manifestu OSGi")
 
 
 SERVER_V_PROSTREDI = re.compile(
@@ -490,23 +566,48 @@ BEZNE_JMENO = {"prototype javascript framework": "prototype", "script.aculo.us":
                "twitter-bootstrap": "bootstrap", "jquery.js": "jquery"}
 
 
-def webova(s: Soupis, cesta: str) -> None:
+# knihovna, kterou tabulka výše nezná: jméno a verze v poznámce na začátku souboru
+WEB_OBECNE = [
+    re.compile(r"(?:/\*!?|//)[\s*]*(?P<n>[A-Za-z][\w.\-]{1,40}?)(?:\.js)?\s+v?(?P<v>\d+\.\d+(?:\.\d+)*(?:[\-.]?(?:rc|beta|alpha)\w*)?)\b"),
+    re.compile(r"@version\s+v?(?P<v>\d+\.\d+(?:\.\d+)*)"),
+    re.compile(r"https?://\S+\s+v(?P<v>\d+\.\d+(?:\.\d+)*)"),
+]
+NEJSOU_JMENA_KNIHOVEN = {"version", "copyright", "license", "licence", "build", "date", "author", "http", "https", "the", "this", "file", "released", "generated", "revision"}
+
+
+def webova(s: Soupis, cesta: str, jista: bool = False, slozka_knihovny: str = "") -> None:
+    """Knihovna pro prohlížeč uložená jako soubor. Verzi řekne jméno souboru, jinak poznámka na jeho začátku.
+    `jista` znamená, že soubor je cizí už podle cesty; jinak se bere, jen když se sám hlásí jako hotová knihovna.
+    `slozka_knihovny` je jméno složky s vlastní licencí: všechny její soubory patří k jedné knihovně."""
     jmeno = cesta.rsplit("/", 1)[-1]
-    zaklad = re.sub(r"(?:[.\-](?:min|slim|bundle|pack|debug|custom|all|intellisense|unobtrusive|vsdoc|map))+$", "", jmeno.rsplit(".", 1)[0], flags=re.I)
+    zaklad = re.sub(r"(?:[.\-](?:min|slim|bundle|pack|debug|custom|all|src|umd|esm|prod|intellisense|unobtrusive|vsdoc|map))+$", "", jmeno.rsplit(".", 1)[0], flags=re.I)
     m = JMENO_S_VERZI.match(zaklad)
-    nazev, verze = (m.group(1), m.group(2)) if m else ("", "")
-    if not nazev:
-        try:
-            with open(os.path.join(s.koren, cesta), "rb") as f:
-                hlavicka = f.read(1200).decode("utf-8", "replace")
-        except OSError:
-            return
-        h = WEB_V_HLAVICCE.search(hlavicka)
-        if not h:
-            return
-        nazev, verze = h.group("n"), h.group("v")
-    nazev = BEZNE_JMENO.get(nazev.lower(), nazev.lower())
-    s.pridej("webová knihovna", nazev, verze, cesta, system="soubor v repozitáři")
+    if m:
+        s.pridej("webová knihovna", BEZNE_JMENO.get(m.group(1).lower(), m.group(1).lower()), m.group(2), cesta, system="soubor v repozitáři")
+        return
+    try:
+        with open(os.path.join(s.koren, cesta), "rb") as f:
+            hlavicka = f.read(1200).decode("utf-8", "replace")
+    except OSError:
+        return
+    zname = {}
+    for h in WEB_V_HLAVICCE.finditer(hlavicka):  # spojený soubor jich nese víc: „jQuery 3.7.0, DataTables 2.0.8“
+        zname.setdefault(BEZNE_JMENO.get(h.group("n").lower(), h.group("n").lower()), h.group("v"))
+    for nazev, verze in list(zname.items())[:8]:
+        s.pridej("webová knihovna", nazev, verze, cesta, system="soubor v repozitáři")
+    if zname or not (jista or slozka_knihovny or sp.CIZI_HLAVICKA.search(hlavicka[:800])):
+        return
+    nazev, verze = slozka_knihovny or re.sub(r"\.v\d+$", "", zaklad).lower(), ""
+    for vzor in WEB_OBECNE:
+        h = vzor.search(hlavicka)
+        if h and (h.groupdict().get("n") or "x").lower() not in NEJSOU_JMENA_KNIHOVEN:
+            verze = h.group("v")
+            if h.groupdict().get("n") and not slozka_knihovny:
+                nazev = h.group("n").lower()
+            break
+    if verze or slozka_knihovny or sp.CIZI_HLAVICKA.search(hlavicka[:800]):
+        s.pridej("webová knihovna", BEZNE_JMENO.get(nazev, nazev), verze, cesta, system="soubor v repozitáři",
+                 poznamka="" if verze else "knihovna přibalená jako soubor, verze v jeho hlavičce není")
 
 
 def npm(s: Soupis, cesta: str, zamky: dict[str, dict]) -> None:
@@ -792,12 +893,12 @@ def soupis(koren: str, jen: str = "") -> Soupis:
     cesty = sp.seznam_souboru(koren, jen)
     s = Soupis(koren, cesty)
     instalovane = re.compile(r"(?:^|/)(?:node_modules|bower_components|site-packages|vendor/(?:composer|bundle)|packages/[^/]+\.\d+(?:\.\d+)+[^/]*)/", re.I)
-    dokumentace = re.compile(r"(?:^|/)(?:docs?|documentation|dokumentace|javadoc|apidocs)/", re.I)
     vlastni = [c for c in cesty if not instalovane.search(c)]
     if len(vlastni) < len(cesty):
         s.poznamky.append(f"v repozitáři jsou uložené stažené balíčky (souborů: {len(cesty) - len(vlastni)}); verze se berou z jejich seznamu, ne z těchto složek")
-    vlastni = [c for c in vlastni if not dokumentace.search(c)]
-    nase = [c for c in vlastni if not sp.je_cizi(c) and not sp.TESTY.search(c)]
+    vlastni = [c for c in vlastni if not sp.je_dokumentace(c)]
+    cizi_slozky = sp.cizi_prefixy(cesty)
+    nase = [c for c in vlastni if not sp.je_cizi(c, cizi_slozky) and not sp.TESTY.search(c)]
     nase_mnozina = set(nase)
 
     maven(s, [c for c in vlastni if c.rsplit("/", 1)[-1] == "pom.xml" and not sp.CIZI_SLOZKY.search(c)])
@@ -821,6 +922,10 @@ def soupis(koren: str, jen: str = "") -> Soupis:
         elif jmeno in (".classpath", "project.properties") and (jmeno == ".classpath" or "nbproject/" in c) or jmeno.startswith("org.eclipse.") and "/.settings/" in "/" + c \
                 or c.endswith(".idea/misc.xml"):
             prostredi_javy(s, c)
+        elif ext == ".target":
+            cilova_platforma(s, c)
+        elif jmeno == "manifest.mf" and c.upper().endswith("META-INF/MANIFEST.MF"):
+            manifest_osgi(s, c)
         elif jmeno == "ivy.xml":
             for m in re.finditer(r"<dependency\b([^>]*)", s.text(c)):
                 a = atributy(m.group(1))
@@ -899,8 +1004,9 @@ def soupis(koren: str, jen: str = "") -> Soupis:
             if re.search(r"^\s*(?:-\s+)?image:", t, re.M):
                 for m in re.finditer(r"^\s*(?:-\s+)?image:\s*([^\s#]+)", t, re.M):
                     obraz(s, c, m.group(1), m.start(1))
-        if ext in (".js", ".css") and (sp.je_cizi(c) or re.search(r"\d\.\d", jmeno)) and not jmeno.endswith(("-vsdoc.js", ".intellisense.js")):
-            webova(s, c)
+        if ext in (".js", ".css", ".mjs") and not jmeno.endswith(("-vsdoc.js", ".intellisense.js", ".map")):
+            slozka = next((p.rstrip("/").rsplit("/", 1)[-1] for p in cizi_slozky if c.startswith(p)), "")
+            webova(s, c, jista=sp.je_cizi(c) or bool(re.search(r"\d\.\d", jmeno)), slozka_knihovny=slozka)
         if ext in (".html", ".htm", ".jsp", ".aspx", ".ascx", ".master", ".cshtml", ".vbhtml", ".php", ".asp", ".tpl", ".latte", ".erb", ".ejs"):
             t = sp.precti(plna)[0] or ""
             if "//" in t:

@@ -55,6 +55,12 @@ Nezapomeň na to, co se ztrácí nejčastěji:
 
 Příklad vždy s vymyšlenými údaji a s konkrétním výsledkem. Je z něj rovnou testovací případ pro novou aplikaci.
 
+Tři věci hlídá kontrolní skript a je levnější je dodržet hned:
+
+- **Štítek jistoty** je přesně `[ověřeno]`, `[odvozeno]`, nebo `[neznámé]`. Upřesnění („ověřeno jen pro tuzemské doklady“) patří do textu pravidla.
+- **Jedno číslo, jedno pravidlo.** Pravidlo se definuje jednou, nadpisem `### P-07 …`. Jinde se na ně odkazuje (`[P-07](pravidla.md)`), neopisuje se.
+- **Chování k posouzení** je řádek tabulky s číslem `K-01`, popisem toho, co kód dělá, odkazem na kód a otázkou. Bez dokladu ho nikdo neposoudí.
+
 ## Stejný vzorec, jiný výsledek
 
 Tyhle rozdíly způsobí, že správně přepsaný vzorec vrátí jiné číslo. Když na ně narazíš v místě, kde se počítají peníze nebo lhůty, napiš k pravidlu, jak se chová stará aplikace.

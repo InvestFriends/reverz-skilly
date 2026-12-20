@@ -23,7 +23,11 @@
 | Časované a dávky | `@Scheduled`, `@Schedule`, Quartz (`quartz_jobs.xml`, `CronTrigger` ve Spring XML, tabulky `QRTZ_*`), Spring Batch (`Tasklet`, `ItemReader`, `ItemProcessor`, `ItemWriter`, `<batch:job>`), Kuali (třídy z `AbstractStep`, beany `parent="scheduledJobDescriptor"` v `*SpringBeans.xml`), OFBiz (`JobSandbox`) |
 | OFBiz | služby v `servicedef/*.xml`, adresy `<request-map>` v `controller.xml`, obrazovky ve `widget/*Screens.xml` |
 | Desktop | `main()`, `JFrame`, obsluha v `actionPerformed`, `.jnlp` u Java Web Start |
+| Compiere, ADempiere, iDempiere | procesy (potomci `SvrProcess`), doklady (`DocAction`), obsluha polí (`CalloutEngine`, `IColumnCallout`), validátory modelu, účtování (`Doc_*`), formuláře. Které jsou zapojené a pod jakým jménem, je v databázi (Aplikační slovník: `AD_Process`, `AD_Column`, `AD_Form`), ne v kódu |
+| OSGi, Eclipse | služby v `OSGI-INF/*.xml` a s `@Component`, rozšíření v `plugin.xml`, továrny (`I…Factory`), `BundleActivator` |
 | GWT | `*.gwt.xml`, rozhraní `RemoteService` |
+
+Když otisk najde málo vstupních bodů na velikost kódu, zapojuje rámec třídy jménem. Projdi v `otisk.md` oddíl Rodiny tříd a rodiny, jejichž členy někdo spouští, přidej přes `otisk.py … --rodina "Předek=typ"`.
 
 ## Kde se schovává logika
 
@@ -42,5 +46,7 @@
 - **Více `applicationContext*.xml`**: při stejném `id` platí poslední načtená definice. Zjisti pořadí z `contextConfigLocation`.
 - **Profily a filtrování prostředků Mavenu**: hodnota `${db.url}` závisí na profilu, se kterým se sestavovalo.
 - **Vazby přes XML a reflexi**: třída bez jediného odkazu v Javě může být zapsaná ve Spring XML, `struts-config.xml` nebo v databázi. Než ji označíš za mrtvou, hledej její jméno ve všech souborech.
+- **Zapojení v databázi**: u systémů s vlastním slovníkem aplikace (Compiere a jeho následníci, podobně jiná ERP) repozitář neřekne, které procesy, okna a sestavy jsou zapnuté ani jaké mají parametry. Popros o výpis těch tabulek; bez něj je seznam vstupních bodů jen seznam tříd.
+- **OSGi a Tycho**: knihovny nejsou v závislostech `pom.xml`, ale v cílové platformě (`*.target`) a v `META-INF/MANIFEST.MF`. Soupis komponent je čte; verzi serveru a rámců hledej tam, ne v pomech pomocných projektů. Pom, který není modulem hlavního sestavení, má v soupisu poznámku a jeho verze se aplikace týkat nemusí.
 - **Transakce u volání uvnitř stejné třídy**: `@Transactional` na metodě volané z téže třídy se při výchozím nastavení Springu neuplatní. Popiš, co se děje, ne co anotace slibuje.
 - **`SimpleDateFormat` a `Locale`**: formát čísel a dat závisí na nastavení serveru.

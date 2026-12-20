@@ -10,7 +10,8 @@ Poslední úprava: {datum} · odsouhlasená podoba karty: {odkaz na pilotní apl
 
 ## Kde jsem skončil
 
-<!-- Přesně: která aplikace, který modul, co je další krok. Ať se dá navázat bez opakování práce. -->
+<!-- Přesně: která aplikace, která oblast nebo modul, co je další krok. Ať se dá navázat bez opakování práce.
+     U aplikace rozdělené na oblasti řekne stav oblastí `oblasti.py reverz/APLIKACE --stav`; sem patří, co skript neví. -->
 
 ## Rozhodnutí
 
